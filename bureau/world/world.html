@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ODICOLOR WORLD</title>
+<link rel="stylesheet" href="../ville/ville-commune.css"><link rel="stylesheet" href="world.css">
+</head><body class="wd anim">
+<header class="w-barre">
+  <div class="w-marque"><b>ODICOLOR <em>WORLD</em></b><span id="w-source" class="w-fictif" role="status">Chargement…</span></div>
+  <nav class="w-modes" aria-label="Modes"><button type="button" data-mode="terrain" aria-pressed="true">Terrain</button><button type="button" data-mode="ville" aria-pressed="false">Ville</button><button type="button" data-mode="commande" aria-pressed="false">Commandement</button></nav>
+  <details class="w-outils" id="w-menu"><summary class="w-btn">Options</summary><div class="w-outils-int"><a id="w-classique" class="w-btn" href="../index.html">Carte classique</a><button id="w-anim" class="w-btn" type="button" aria-pressed="true">Animations : oui</button></div></details>
+</header>
+<div class="w-recherche"><input id="w-q" type="search" placeholder="Commune, garage ou SIRET" aria-label="Recherche" autocomplete="off"><div id="w-res" role="listbox"></div></div>
+<nav id="w-fil" aria-label="Fil d'Ariane"></nav>
+<main id="w-main"><section id="w-vue" aria-live="polite"></section><aside id="w-panneau" aria-label="Détail"></aside></main>
+<footer class="w-charlie">
+  <div class="w-noyau" id="w-noyau" role="img" aria-label="CHARLIE : veille"></div>
+  <div class="w-cbarre"><div class="w-chips" id="w-chips"></div>
+    <form id="w-cform"><input id="w-cin" aria-label="Demande à CHARLIE" placeholder="Charlie, montre-moi mes prospects prioritaires" autocomplete="off"><button id="w-cok" type="submit">Demander</button><button id="w-micro" type="button" hidden aria-label="Dicter">🎤</button></form>
+    <div id="w-creponse" role="status"></div></div>
+</footer>
+<script src="../../communes-centres.js"></script><script src="../../carte-v48.js"></script>
+<script src="../communes-idf.js"></script><script src="../bureau-logique.js"></script><script src="../ma-ville.js"></script><script src="../ca-facture.js"></script>
+<script src="../ville/modele-commune.js"></script><script src="../ville/dessin-iso.js"></script><script src="../ville/vue-commune.js"></script>
+<script src="../ville/fictif-95.js"></script><script src="../ville/fictif-idf.js"></script><script src="../charlie-carte.js"></script>
+<script src="world-modele.js"></script><script src="jeu-essai.js"></script><script src="world.js"></script>
+</body></html>

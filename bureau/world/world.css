@@ -1,0 +1,59 @@
+/* ODICOLOR WORLD — habillage (séparé des données métier). Palette de la référence figée de Ma Ville. Tailles en rem : suivent les grandes polices du système. */
+.wd{--fond:#0A0B0D;--carte:#16191E;--trait:#272C33;--texte:#F4F2EF;--doux:#9EA3AB;--rouge:#D41F2B;--neon:#FF2D3D;--cyan:#69fff0;
+  margin:0;background:var(--fond);color:var(--texte);font:1rem/1.45 system-ui,"Segoe UI",sans-serif;display:flex;flex-direction:column;min-height:100vh}
+.wd *{box-sizing:border-box}
+.w-barre{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;padding:.6rem .8rem;border-bottom:1px solid var(--trait)}
+.w-marque b{font:italic 800 1.4rem "VC Barlow","Barlow Condensed",system-ui;letter-spacing:.02em}.w-marque b em{color:var(--neon);font-style:italic}
+.w-fictif{margin-left:.6rem;font:700 .75rem system-ui;letter-spacing:.1em;color:#F0952B;border:1px dashed #F0952B;border-radius:.5rem;padding:.2rem .5rem}
+.w-modes{display:flex;flex-wrap:wrap;gap:.5rem;flex:1;justify-content:center;min-width:0}
+.w-modes button,.w-btn,.w-chips button,#w-cok,.w-zoom button,.w-act{min-height:3.25rem;padding:0 1rem;border-radius:1rem;border:1px solid var(--trait);background:var(--carte);color:var(--texte);font:700 1rem "VC Barlow","Barlow Condensed",system-ui;letter-spacing:.04em;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;position:relative}
+.w-modes button::before{content:"";position:absolute;top:-.3rem;left:20%;width:60%;height:.35rem;border-radius:.25rem .25rem 0 0;background:radial-gradient(circle at 20% 50%,var(--trait) 0 .45rem,transparent .5rem) 0 0/33% 100%} /* tenons de brique */
+.w-modes button[aria-pressed=true]{border-color:var(--neon);background:rgba(255,45,61,.14);box-shadow:0 0 .8rem rgba(255,45,61,.25)}
+.w-outils{display:flex;gap:.5rem;flex-wrap:wrap;max-width:100%}.w-outils .w-btn,.w-modes button,.w-chips button{max-width:100%;overflow-wrap:anywhere;text-align:center}.w-outils>summary{list-style:none;min-height:3rem;cursor:pointer}.w-outils[open]{display:flex}.w-legende>summary{cursor:pointer;min-height:2.2rem;display:flex;align-items:center;font-weight:700}
+.w-recherche{position:relative;padding:.5rem .8rem}.w-recherche input{width:100%;min-height:3rem;border-radius:1rem;border:1px solid var(--trait);background:var(--carte);color:var(--texte);padding:0 1rem;font-size:1rem}
+#w-res{position:absolute;z-index:20;left:.8rem;right:.8rem;top:3.6rem;background:var(--carte);border:1px solid var(--trait);border-radius:1rem;max-height:50vh;overflow:auto;display:none}
+#w-res button{display:block;width:100%;text-align:left;min-height:3rem;padding:.5rem 1rem;background:none;border:0;border-bottom:1px solid var(--trait);color:var(--texte);font-size:1rem;cursor:pointer}
+#w-fil{padding:0 .8rem .4rem;color:var(--doux);font-size:.9rem;display:flex;gap:.3rem;flex-wrap:wrap}#w-fil button{background:none;border:0;color:var(--cyan);font-size:.9rem;cursor:pointer;padding:.3rem .2rem;min-height:2.2rem}
+#w-main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 22rem;gap:0;min-height:0}
+#w-vue{position:relative;min-height:26rem;overflow:hidden;display:flex;flex-direction:column}
+.w-zone{position:relative;flex:1;min-height:22rem}
+#w-panneau{border-left:1px solid var(--trait);padding:.8rem;overflow:auto;max-height:70vh;background:rgba(22,25,30,.6)}
+#w-panneau:empty::before{content:"Touche une bulle ou un bâtiment : le détail s'affiche ici.";color:var(--doux)}
+.w-svg{width:100%;height:100%;display:block;background:radial-gradient(900px 500px at 45% 45%,#141922 0,#0A0B0D 70%);touch-action:none;cursor:grab}
+.w-svg text{fill:#F4F2EF;font-family:system-ui,sans-serif;pointer-events:none}.w-grappe{cursor:pointer}
+.w-zoom{position:absolute;right:.6rem;bottom:.6rem;display:flex;flex-direction:column;gap:.5rem}.w-zoom button{width:4.5rem;min-height:4.5rem;font-size:1.8rem;padding:0}
+.w-deps{display:flex;gap:.4rem;overflow-x:auto;padding:.4rem .8rem;border-bottom:1px solid var(--trait)}.w-deps button{flex:0 0 auto}.w-deps button{min-height:3rem;padding:0 .8rem;border-radius:.9rem;border:1px solid var(--trait);background:rgba(22,25,30,.92);color:var(--texte);font-size:.95rem;cursor:pointer}
+.w-deps button[aria-pressed=true]{border-color:var(--cyan)}
+.w-legende{padding:.2rem .8rem;border-bottom:1px solid var(--trait);font-size:.85rem}.w-legende span{margin-right:.8rem}.w-legende i{display:inline-block;width:.8rem;height:.8rem;border-radius:50%;margin-right:.3rem}
+.w-kpi{display:flex;flex-wrap:wrap;gap:.5rem;padding:.5rem .8rem;border-bottom:1px solid var(--trait);font-size:.95rem}.w-kpi span{background:var(--carte);border:1px solid var(--trait);border-radius:.7rem;padding:.3rem .6rem}
+.w-carte{background:var(--carte);border:1px solid var(--trait);border-radius:1rem;padding:.8rem;margin:0 0 .7rem}.w-carte h3{margin:.1rem 0 .4rem;font-size:1.05rem}
+.w-badge{display:inline-block;border-radius:.5rem;padding:.1rem .45rem;font-size:.75rem;font-weight:700;margin-left:.3rem;vertical-align:middle}
+.w-reel{background:rgba(47,184,108,.18);color:#2FB86C}.w-estime{background:rgba(240,149,43,.18);color:#F0952B}.w-indisponible{background:rgba(110,115,123,.25);color:#9EA3AB}
+.w-grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(14rem,1fr));gap:.7rem;padding:.8rem}
+.w-val{font:800 1.7rem "VC Barlow","Barlow Condensed",system-ui}.w-note{color:var(--doux);font-size:.85rem}
+.w-puce{display:inline-block;width:.75rem;height:.75rem;border-radius:50%;margin-right:.4rem}
+.w-liste button{display:block;width:100%;text-align:left;min-height:3.25rem;margin-bottom:.4rem;border-radius:.9rem;border:1px solid var(--trait);background:var(--carte);color:var(--texte);padding:.5rem .8rem;font-size:.95rem;cursor:pointer}
+.w-barre-dep{height:.9rem;border-radius:.45rem;display:flex;overflow:hidden;background:#1d2128}.w-barre-dep i{display:block;height:100%}
+.w-charlie{display:flex;gap:.8rem;align-items:flex-start;padding:.6rem .8rem;border-top:1px solid var(--trait);background:var(--carte)}
+.w-noyau{flex:0 0 3rem;height:3rem;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff 0,var(--cyan) 35%,#0b6b66 100%);box-shadow:0 0 1rem var(--cyan)}
+.anim .w-noyau{animation:w-pouls 3s ease-in-out infinite}.anim .w-grappe.sel circle{animation:w-pouls-svg 1.6s ease-in-out infinite}
+@keyframes w-pouls{0%,100%{transform:scale(1);opacity:.9}50%{transform:scale(1.08);opacity:1}}@keyframes w-pouls-svg{0%,100%{stroke-width:3}50%{stroke-width:7}}
+@media (prefers-reduced-motion:reduce){.anim .w-noyau,.anim .w-grappe.sel circle{animation:none}}
+.w-cbarre{flex:1;min-width:0}.w-chips{display:flex;gap:.4rem;flex-wrap:wrap;margin-bottom:.4rem}.w-chips button{font-size:.9rem;min-height:3rem}
+#w-cform{display:flex;gap:.4rem}#w-cin{flex:1;min-height:3rem;border-radius:1rem;border:1px solid var(--trait);background:var(--fond);color:var(--texte);padding:0 1rem;font-size:1rem;min-width:0}
+#w-creponse{margin-top:.5rem;font-size:.95rem;max-height:30vh;overflow:auto}
+.w-oompa{display:flex;gap:.4rem;flex-wrap:wrap}.w-oompa span{border:1px dashed var(--trait);border-radius:.8rem;padding:.3rem .6rem;color:var(--doux);font-size:.85rem}
+@media (max-width:700px){
+  .w-barre{padding:.4rem .6rem;gap:.4rem}.w-marque{flex-basis:100%}.w-fictif{display:block;margin:.3rem 0 0;font-size:.65rem}.w-outils{flex-basis:100%}.w-outils .w-btn{min-height:3rem;flex:1 1 8rem;min-width:0;font-size:.9rem}.w-outils>summary{flex-basis:100%;display:flex;justify-content:center}
+  .w-modes{margin-top:.2rem}.w-modes button{min-width:0;flex:1 1 7rem;padding:0 .4rem;font-size:1rem}.w-deps{max-width:100vw}.w-chips{max-width:100%}.w-zoom button{width:4.5rem}.w-legende{font-size:.75rem;gap:.1rem .6rem;padding:.3rem .6rem}.w-recherche{padding:.3rem .6rem}.w-recherche input{min-height:2.8rem}.w-zone{min-height:55vh}
+  #w-main{grid-template-columns:1fr}#w-panneau{border-left:0;border-top:1px solid var(--trait);max-height:none}
+  .w-modes{flex-basis:100%}.w-modes button{flex:1;min-height:4.5rem;font-size:1.15rem}
+  .w-btn,.w-chips button,#w-cok,.w-act,.w-zoom button{min-height:4.5rem}
+  .vc{grid-template-columns:1fr!important}
+}
+
+.w-outils-int{display:flex;flex-wrap:wrap;gap:.5rem;max-width:100%}.w-outils-int .w-btn{flex:1 1 8rem;min-width:0}
+#w-cform{flex-wrap:wrap}#w-cin{flex:1 1 12rem}
+.wd .w-btn,.wd .w-modes button,.wd .w-chips button,.wd #w-cok{white-space:normal;line-height:1.15}
+#w-cin{flex:1 1 8rem}#w-cok{flex:1 1 6rem;min-width:0}
+@media (max-width:700px){.w-btn,#w-cok,.w-chips button,.w-act{padding:0 .6rem}}
