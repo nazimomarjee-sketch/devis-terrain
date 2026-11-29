@@ -13,6 +13,8 @@ const BUREAU = new Set(['bureau/index.html']);
 for (const m of fs.readFileSync(path.join(RACINE, 'bureau/index.html'), 'utf8').matchAll(/<(?:script|link)\b[^>]*(?:src|href)="([^"]+)"/g)) {
   if (/^(?:[a-z0-9-]+\/)*[a-z0-9.-]+\.(?:js|css)$/i.test(m[1])) BUREAU.add('bureau/' + m[1]);
 }
+// ODICOLOR WORLD (couche de lecture, données fictives) : liste fermée, ajoutée explicitement.
+for (const f of ['bureau/world/world.html', 'bureau/world/world.css', 'bureau/world/world.js', 'bureau/world/world-modele.js', 'bureau/world/jeu-essai.js', 'bureau/charlie-carte.js', 'bureau/ca-facture.js']) BUREAU.add(f);
 for (const f of BUREAU) FICHIERS.add(f);
 const PUBLICS = new Set(['manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'logo-96.png']);
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json', '.json': 'application/json', '.svg': 'image/svg+xml' };

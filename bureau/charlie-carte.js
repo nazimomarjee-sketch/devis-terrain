@@ -47,6 +47,7 @@
   if (typeof module === 'object' && module.exports) { module.exports = API; return; }
   racine.CharlieBureau = API;
   document.addEventListener('DOMContentLoaded', () => {
+    if (!document.querySelector('#suivre')) return; // page hôte sans l'interface de suivi (ex. ODICOLOR WORLD) : seule l'API est utilisée
     const $ = (s) => document.querySelector(s), esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     let minuteur = null, version = null;
     async function suivre() {

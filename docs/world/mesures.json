@@ -1,0 +1,31 @@
+{
+  "avertissement": "Mesures sous Chromium émulé sur un serveur Linux : indicatives, pas des mesures sur un vrai téléphone ou un vrai PC.",
+  "pages": {
+    "world-1500": {
+      "etablissements": 1500,
+      "modeleMs": 47,
+      "premierRenduMs": 3,
+      "deplacementMoyenMs": 35,
+      "zoomMoyenMs": 42,
+      "tasMo": 10,
+      "groupes": 144
+    },
+    "world-5000": {
+      "etablissements": 5000,
+      "modeleMs": 114,
+      "premierRenduMs": 4,
+      "deplacementMoyenMs": 35,
+      "zoomMoyenMs": 39,
+      "tasMo": 11,
+      "groupes": 146
+    },
+    "bureau-classique-3g-lente": {
+      "chargementMs": 20697,
+      "tasMo": 10
+    },
+    "world-3g-lente": {
+      "chargementMs": 8672,
+      "tasMo": 10
+    }
+  }
+}
