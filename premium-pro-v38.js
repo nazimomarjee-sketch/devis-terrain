@@ -275,39 +275,34 @@
   pageAccueil=async function(){
     await homeAvant();
     if((location.hash||'#/')!=='#/')return;
-    const headline=h('div',{class:'v38-accueil-hero'},
-      h('div',{class:'v38-accueil-rayon','aria-hidden':'true'}),
-      h('span',{class:'v38-eyebrow'},'ODICOLOR · ASSISTANT TERRAIN'),
-      h('strong',{},'Mon terrain'));
-    app.prepend(headline);
-    // V40 : Objectif en premier sous le bandeau photo, puis action prioritaire.
-    // Les valeurs et leurs preuves restent calculées par le moteur existant.
     const objectif=app.querySelector('.v23-objectif');
-    if(objectif){objectif.classList.add('v38-objectif');headline.after(objectif);}
-    const next=app.querySelector('.v23-prochaine');
-    if(next)(objectif||headline).after(next);
-    // Reuse the actual main quote action, not a decorative copy.
-    const devis=app.querySelector('.v31-nouveau-devis');
-    const shortcuts=h('div',{class:'v38-accueil-actions'});
-    if(devis){
-      devis.classList.add('v38-accent-action');
-      const s=devis.querySelector('small');if(s)s.textContent='Préparer une offre';
-      shortcuts.append(devis);
-    }else shortcuts.append(lien('#/nouveau','+ Nouveau devis','v38-accent-action'));
-    shortcuts.append(
-      h('a',{class:'v38-shortcut',href:'#/tournee'},
-        h('span',{class:'v38-shortcut-icon'},'⌖'),
-        h('strong',{},'Tournée'),h('small',{},'Mes visites')),
-      h('a',{class:'v38-shortcut',href:'#/agent'},
-        h('span',{class:'v38-shortcut-icon'},'✦'),
-        h('strong',{},'Mon assistant'),h('small',{},'Claude · Agent 01'))
-    );
-    (app.querySelector('.v49-tournee')||next||headline).after(shortcuts);
-    const oldAgent=app.querySelector('.v35-accueil');
-    if(oldAgent)oldAgent.remove();
-    // L'objectif reste avant la prochaine action et les raccourcis.
+    const action=app.querySelector('.v23-prochaine');
+    const rappels=app.querySelector('.v23-rappels');
+    const produitsDus=app.querySelector('.v24-urgent');
+    const tournee=app.querySelector('.v49-tournee');
+    const devis=app.querySelector('.v31-nouveau-devis')||lien('#/nouveau','Préparer un devis','v23-lien-calme');
+    const note=app.querySelector('.v29-home-note');
+    const nouveau=app.querySelector('.v30-new-link');
     const produits=app.querySelector('.v23-produits');
-    if(produits)produits.classList.add('v38-produits');
+    const activite=app.querySelector('.v23-raccourcis');
+    const charlie=lien('#/charlie','Parler à CHARLIE','v23-lien-calme v23-charlie');
+    if(!action)return;
+    objectif?.classList.add('v38-objectif');
+    const titreAccueil=h('div',{class:'v38-accueil-hero'},
+      h('div',{class:'v38-accueil-rayon','aria-hidden':'true'}),h('strong',{},'Mon terrain'));
+    const principaux=h('div',{class:'v23-accueil-simple'},titreAccueil,objectif,action,rappels,charlie,tournee,
+      h('details',{class:'carte v23-plus-actions'},h('summary',{},'Plus d’actions'),note,nouveau,devis,produits,activite));
+    if(produitsDus&&rappels){
+      rappels.querySelector('p')?.remove();
+      produitsDus.classList.remove('carte');
+      rappels.append(produitsDus);
+    }
+    const sousTitre=devis.querySelector('small');
+    if(sousTitre)sousTitre.textContent='Choisir un garage';
+    const titre=devis.querySelector('strong');
+    if(titre)titre.textContent='Préparer un devis';
+    app.replaceChildren(principaux);
+
   };
 
   const tourneeAvant=pageTournee;

@@ -95,11 +95,16 @@ test('accueil compact : CA et action visibles sans défiler, vide ou avec une to
         overflow:document.documentElement.scrollWidth-document.documentElement.clientWidth,
         petits:[...document.querySelectorAll('.v23-objectif summary,.v23-objectif a,.v23-prochaine summary,.v23-primary')].map(e=>e.getBoundingClientRect()).filter(b=>b.height>0&&(b.height<48||b.width<48)).length};
     });
-    assert.ok(m.bandeau<=120,'bandeau : '+m.bandeau);assert.ok(m.ca<=100,'CA compact : '+m.ca);assert.ok(m.bouton<=m.nav,'action cachée : '+JSON.stringify(m));
+    assert.ok(m.bandeau<=120,'bandeau : '+m.bandeau);assert.ok(m.ca<=164,'CA et trois jalons compacts : '+m.ca);assert.ok(m.bouton<=m.nav,'action cachée : '+JSON.stringify(m));
     assert.equal(m.photo,true);assert.equal(m.fondu,true);assert.equal(m.petits,0);assert.ok(m.overflow<=0);
+    assert.deepEqual(await page.locator('.v23-accueil-simple h2').allTextContents(),['CA facturé HT ce mois','À faire en premier','Rappels']);
+    assert.equal(await page.locator('.v23-jalons li').count(),3);
+    assert.match(await page.locator('.v23-jalons li').last().innerText(),/20\s000\s*€/);
+    assert.equal(await page.locator('.v23-accueil-simple a[href="#/tournee"]').count(),1);
+    assert.equal(await page.locator('.v23-accueil-simple a[href="#/agent"]').count(),0);
+    assert.equal(await page.getByRole('link',{name:'Parler à CHARLIE',exact:true}).getAttribute('href'),'#/charlie');
     assert.equal(await page.locator('.v49-ca-details').evaluate(e=>e.open),false);
     await page.getByLabel('Détails du CA facturé',{exact:true}).click();await page.getByText(/Source : factures et avoirs HT saisis/).waitFor();
-    await page.getByLabel('Détails du CA facturé',{exact:true}).click();
     if(vide&&w===412&&process.env.ODICOLOR_CAPTURE_DIR){fs.mkdirSync(process.env.ODICOLOR_CAPTURE_DIR,{recursive:true});await page.screenshot({path:path.join(process.env.ODICOLOR_CAPTURE_DIR,'accueil-compact.png')});}
     await page.getByRole('link',{name:'Saisir mon CA facturé',exact:true}).click();await page.waitForURL(/#\/ca$/);
     assert.deepEqual(errs,[]);console.log({format:w+'×'+h,vide,...m});await context.close();

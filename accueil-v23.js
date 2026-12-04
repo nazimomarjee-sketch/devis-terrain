@@ -20,26 +20,58 @@
     const ligneEbp=source && jourPc>=0 && jourPc<=7
       ? dateExport(pc)+' · montants EBP à consulter sur Mon travail'
       : 'Données EBP non validées ou anciennes';
-    const caSem=renseigne?ODICOLOR_CA.calculer(caStore,sw.l,auj).totalCents:0, mois=renseigne?ODICOLOR_CA.calculerMois(caStore,mk):null;
-    const pct=objectif?Math.max(0,Math.min(100,Math.round(caSem/objectif*100))):0;
-    const cmdMois=dv.filter(d=>d.commandeLe&&String(d.commandeLe).slice(0,7)===mk).reduce((a,d)=>a+totaux(d).ht,0);
-    const encMois=(cl||[]).reduce((a,c)=>a+(Array.isArray(c.factures)?c.factures:[]).filter(f=>f&&f.regleLe&&String(f.regleLe).slice(0,7)===mk).reduce((b,f)=>b+(f.montant||0),0),0);
-    return h('section',{class:'carte v23-objectif'},
+    const semaine=renseigne?ODICOLOR_CA.calculer(caStore,sw.l,auj):null, mois=renseigne?ODICOLOR_CA.calculerMois(caStore,mk):null;
+    const saisies=Boolean(mois&&(mois.nFactures||mois.nAvoirs));
+    const cap=2000000;
+    const jalons=[
+      {cle:'2026-12',nom:'Déc.',nomLong:'Décembre',suggestion:500000},
+      {cle:'2027-01',nom:'Janv.',nomLong:'Janvier',suggestion:1000000},
+      {cle:'2027-02',nom:'Févr.',nomLong:'Février',suggestion:cap}
+    ];
+    const cibleDe=j=>j.cle==='2027-02'?cap:objectifDuMois(new Date(j.cle+'-15T12:00:00'))?.cents;
+    const actuel=jalons.find(j=>j.cle===mk);
+    const cible=actuel?(cibleDe(actuel)||actuel.suggestion):(om?.cents||cap);
+    const cibleIndicative=Boolean(actuel&&!cibleDe(actuel));
+    const pct=n=>Math.max(0,Math.min(100,Math.round(n/cible*100)));
+    const jauge=(n,libelle)=>h('div',{class:'piste v23-jauge',role:'progressbar','aria-valuenow':pct(n),
+      'aria-valuemin':'0','aria-valuemax':'100','aria-label':libelle},
+        h('div',{class:'rempli',style:'width:'+pct(n)+'%'}));
+    const releve=h('div',{class:'v23-releve','aria-live':'polite',hidden:true});
+    const peutLire=mk==='2026-12'&&window.ODICOLOR_PWA?.terrainEnLigne&&window.CharliePortefeuille;
+    if(peutLire)void window.CharliePortefeuille.lire().then(d=>{
+      if(!d||d.anneeFichier!==2026||!Number.isSafeInteger(d.decembreCentimes)||!releve.isConnected)return;
+      const n=d.decembreCentimes;
+      releve.replaceChildren(
+        h('strong',{},montant(n)+' HT'),h('small',{},'Relevé de décembre · provisoire'),
+        !saisies?h('small',{},pct(n)+' % '+(cibleIndicative?'du palier indicatif':'de l’objectif')+' de décembre'):null,
+        !saisies?jauge(n,'Avancement indicatif d’après le relevé de décembre'):null);
+      releve.hidden=false;
+    }).catch(()=>{});
+    const commandes=dv.filter(d=>d.commandeLe&&String(d.commandeLe).slice(0,7)===mk).reduce((a,d)=>a+totaux(d).ht,0);
+    const encaisse=(cl||[]).reduce((a,c)=>a+(Array.isArray(c.factures)?c.factures:[]).filter(f=>f&&f.regleLe&&String(f.regleLe).slice(0,7)===mk).reduce((b,f)=>b+(f.montant||0),0),0);
+    return h('section',{class:'carte v23-objectif','aria-labelledby':'acc-ca-titre'},
+      h('h2',{id:'acc-ca-titre'},'CA facturé HT ce mois'),
       h('details',{class:'v49-ca-details'},
         h('summary',{'aria-label':'Détails du CA facturé'},
           h('span',{class:'v49-ca-resume'},
-            h('small',{class:'etiq'},'OBJECTIF · CA FACTURÉ HT'),
-            h('span',{class:'v23-argent'},h('strong',{},renseigne?montant(caSem):'Non renseigné'),
-              h('span',{class:'mut'},objectif?' / '+montant(objectif):' · semaine')))),
-        h('div',{class:'v49-ca-contenu'},
-          h('small',{class:'mut'},'Cette semaine'),
-          objectif&&renseigne?h('div',{class:'piste',role:'progressbar','aria-valuenow':pct,'aria-valuemin':'0','aria-valuemax':'100','aria-label':'Avancement de l’objectif hebdomadaire en CA facturé'},
-            h('div',{class:'rempli',style:'width:'+pct+'%'})):null,
-          h('p',{class:'mut'},!renseigne?'Saisis tes factures et avoirs HT.':objectif?(pct+' % · reste '+montant(Math.max(0,objectif-caSem))+' à facturer'):'Définir un objectif pour suivre le CA de la semaine.'),
-          renseigne&&om?h('p',{class:'mut'},'Mois : '+montant(mois.totalCents)+' sur '+montant(om.cents)+' ('+Math.max(0,Math.min(100,Math.round(mois.totalCents/om.cents*100)))+' %)'):null,
-          h('small',{class:'v23-source'},'Source : factures et avoirs HT saisis par toi · indicateurs séparés ce mois : commandes envoyées '+montant(cmdMois)+' HT · encaissé '+montant(encMois)+' · '+ligneEbp),
-          h('div',{class:'actions'},lien('#/cockpit','Cockpit','sec'),!objectif?lien('#/reglages','Régler mon objectif'):null))),
-      h('a',{href:'#/ca',class:'btn sec v49-ca-saisir','aria-label':'Saisir mon CA facturé'},'Saisir'));
+            h('span',{class:'v23-argent'},h('strong',{},saisies?montant(mois.totalCents):'Non renseigné')),
+            h('span',{class:'v23-cap'},saisies
+              ?pct(mois.totalCents)+' % '+(cibleIndicative?'du palier indicatif':'de l’objectif')
+              :'Voir la source et les détails')),
+          h('span',{class:'v23-ca-chevron','aria-hidden':'true'},'⌄')),
+        p('Source : factures et avoirs HT saisis.'),
+        saisies?null:p('Aucune facture ni aucun avoir saisi pour ce mois. Le relevé agrégé est affiché séparément, sans être ajouté au CA facturé.'),
+        semaine&&(semaine.nFactures||semaine.nAvoirs)?p('Semaine en cours : '+montant(semaine.totalCents)+(objectif?' / '+montant(objectif):'')+' HT'):null,
+        p('Commandes envoyées : '+montant(commandes)+' HT · Encaissé : '+montant(encaisse)+' · '+ligneEbp),
+        h('a',{href:'#/ca',class:'v23-lien-calme','aria-label':'Saisir mon CA facturé'},'Voir les factures et avoirs')),
+      saisies?jauge(mois.totalCents,'Avancement du CA facturé du mois'):null,
+      releve,
+      h('ul',{class:'v23-jalons','aria-label':'Objectifs HT de décembre à février'},jalons.map(j=>{
+        const montantCible=cibleDe(j);
+        return h('li',{'aria-current':j===actuel?'date':null},h('abbr',{title:j.nomLong},j.nom),
+          h('strong',{},montant(montantCible||j.suggestion).replace(/,00(?=\s*€)/,'')),
+          !montantCible?h('small',{},'Indicatif'):null);
+      })));
 
   }
 
@@ -107,25 +139,35 @@
         justification:'Source : fréquence de visite définie dans la fiche. Aucune consommation ou rupture de stock déduite.',
         url:'#/client/'+c.id,bouton:'Préparer la visite'});
     });
+    const suivi=window.__notesTerrainV29;
+    if(suivi)cl.forEach(c=>suivi.notesDe(c).filter(suivi.estEchue).forEach(n=>{
+      ajouter({rang:2.5,age:ecartJours(n.suiviLe,maintenant),euros:0,categorie:'SUIVI TERRAIN',
+        titre:c.nom,description:'Suivi noté pour le '+dateFr(n.suiviLe+'T12:00:00')+'.',
+        justification:'Source : échéance enregistrée dans tes notes terrain.',
+        url:'#/notes-client/'+c.id,bouton:'Voir les suivis du garage'});
+    }));
     out.sort((a,b)=>a.rang-b.rang||b.age-a.age||b.euros-a.euros||a.titre.localeCompare(b.titre,'fr'));
     return out;
   }
 
   function carteAction(actions){
-    const a=actions[0]||{categorie:'DÉVELOPPER LE PORTEFEUILLE',titre:'Préparer la prochaine vente',
-      description:'Aucune relance urgente enregistrée. Contacte un garage et identifie son prochain besoin en consommables.',
-      justification:'Aucune consommation client n’est déduite sans données de commandes vérifiées.',
-      url:'#/clients',bouton:'Voir les garages'};
-    return h('section',{class:'carte v23-prochaine'},
-      h('div',{class:'v23-between'},h('small',{class:'etiq'},'TA PROCHAINE ACTION'),h('span',{class:'tag '+(a.rang<=0.8?'ko':'warn')},a.categorie)),
-      h('div',{class:'v23-client'},a.titre),
-      p(a.description,'v23-description'),h('details',{class:'v23-preuve'},
-        h('summary',{},'Pourquoi cette priorité ?'),
-        p(a.justification)),
-      lien(a.url,a.bouton,'v23-primary'),
-      actions.length>1?h('details',{class:'v23-suite'},h('summary',{},'Ensuite : '+Math.min(2,actions.length-1)+' autre(s) action(s)'),
-        actions.slice(1,3).map(x=>h('a',{class:'v23-next',href:x.url},
-          h('strong',{},x.titre),h('span',{},x.categorie),h('small',{},lim(x.description,120))))):null);
+    const a=actions[0];
+    return h('section',{class:'carte v23-prochaine','aria-labelledby':'acc-action-titre'},
+      h('h2',{id:'acc-action-titre'},'À faire en premier'),
+      a?[h('div',{class:'v23-client'},a.titre),p(a.description,'v23-description'),
+        lien(a.url,a.bouton,'v23-primary v23-lien-calme'),h('details',{class:'v23-preuve'},
+          h('summary',{},'Pourquoi cette priorité ?'),p(a.justification))]
+        :[p('Aucune priorité remontée par les données disponibles.'),lien('#/clients','Voir les garages','v23-primary v23-lien-calme')]);
+  }
+
+  function carteRappels(actions){
+    const autres=actions.slice(1).filter(x=>x.rang!==3);
+    const ligne=x=>h('a',{class:'v23-next',href:x.url},
+      h('strong',{},x.titre),h('span',{},x.categorie),h('small',{},lim(x.description,120)));
+    return h('section',{class:'carte v23-rappels','aria-labelledby':'acc-rappels-titre'},
+      h('h2',{id:'acc-rappels-titre'},'Rappels'),
+      autres.length?autres.slice(0,2).map(ligne):p('Pas d’autre rappel dans tes données locales.'),
+      autres.length>2?h('details',{},h('summary',{},'Voir les autres rappels'),autres.slice(2).map(ligne)):null);
   }
 
   function rechercheProduits(rapport){
@@ -177,6 +219,7 @@
     montrer('Bonjour, '+(S.accueilNom||'Mr Omarjee'),
       carteObjectif(dv,pc,now,caStore,cl),
       carteAction(actions),
+      carteRappels(actions),
       (()=>{const plan=tours&&tours[jourLocal(now)], ids=plan&&Array.isArray(plan.ids)?plan.ids:[], faits=ids.filter(id=>(plan.res||{})[id]).length;
         return h('section',{class:'carte v49-tournee'},h('strong',{},'Ma tournée'),
           p(ids.length ? faits+' traité(s) · '+(ids.length-faits)+' restant(s)' : 'Aucune tournée préparée.'),

@@ -20,6 +20,8 @@ test('un ancien cache reste actif, mais la nouvelle entrée ouvre vrais menus et
     if(rp.startsWith('/api/')||rp.startsWith('/auth/')){
       apis.push(rp);
       if(rp==='/auth/airtable/session')return send({disponible:true,active:true,secondesRestantes:120,fournisseur:'cloudflare'});
+      if(rp==='/api/charlie/portefeuille')return send({source:'airtable_import_ebp',nature:'portefeuille_non_factures',controle:'a_controler',
+        depuis:2026,anneeFichier:2026,arreteConnu:false,totalCentimes:1390000,decembreCentimes:61234,decembreProvisoire:true});
       if(rp==='/api/comptes-airtable')return send({fiches:[{id,nom,ville:'Ville fictive',statut:'Prospect'}],suite:null});
       if(rp==='/api/comptes-airtable/'+id)return send({id,nom,ville:'Ville fictive',total:1,photos:[{id:att}]});
       if(rp==='/api/fiches-airtable/'+id+'/photo/'+att)return send(photo,'image/png');
@@ -67,6 +69,15 @@ test('un ancien cache reste actif, mais la nouvelle entrée ouvre vrais menus et
     await page.getByRole('button',{name:'Parler à CHARLIE',exact:true}).click();
     await page.getByRole('textbox',{name:'Ta question',exact:true}).waitFor();
     assert.equal(await page.getByRole('button',{name:'Vérifier le micro local',exact:true}).isVisible(),false);
+    await page.clock.setFixedTime(new Date('2026-12-04T10:00:00Z'));
+    await page.getByRole('link',{name:'Accueil',exact:true}).click();
+    await page.getByRole('heading',{name:'CA facturé HT ce mois',exact:true}).waitFor();
+    await page.locator('.v23-releve').getByText(/612,34/).waitFor();
+    assert.match(await page.locator('.v49-ca-resume').innerText(),/Non renseigné/);
+    assert.match(await page.locator('.v23-releve').innerText(),/provisoire/);
+    assert.equal(await page.getByRole('progressbar',{name:/Avancement indicatif/}).getAttribute('aria-valuenow'),'12');
+    assert.match(await page.locator('.v23-jalons li[aria-current="date"]').innerText(),/Déc/);
+    assert.ok(apis.includes('/api/charlie/portefeuille'));
     assert.ok(apis.includes('/api/comptes-airtable'));
     assert.equal(stale.isClosed(),false);
   } finally {await browser?.close(); await new Promise(r=>srv.close(r)); await fs.rm(old,{force:true,recursive:true});}
