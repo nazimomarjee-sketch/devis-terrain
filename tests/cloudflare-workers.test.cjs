@@ -213,3 +213,23 @@ test('fiches et photos : exact propriétaire, activation volontaire, projection 
   variante='expired';assert.equal((await req(preview)).status,401);
   assert.equal(appels.some(x=>x.startsWith('https://external.invalid')),false);
 });
+test('voix facultative : owner et activation nécessaires, uniquement scripts vocaux sous CSP WASM',async()=>{
+  const f=await fixture(),racine='/voix-fr/v1/',p=racine+'tts-espeak-fr.worker.mjs';
+  const vars={ODICOLOR_CF_VOIX_FR_ACTIF:'oui'};
+  assert.equal((await f.requete(p,{jwt:null,vars})).status,401);
+  assert.equal((await f.requete(p)).status,404);
+  assert.equal((await f.requete(p+'?cache=1',{vars})).status,404);
+  assert.equal((await f.requete(p,{vars,method:'POST'})).status,405);
+  assert.equal((await f.requete(racine+'vosk.wasm',{vars})).status,404);
+  assert.deepEqual(f.assets,[]);
+  const r=await f.requete(p,{vars});assert.equal(r.status,200);
+  assert.equal(r.headers.get('Content-Type'),'text/javascript; charset=utf-8');
+  assert.match(r.headers.get('Content-Security-Policy'),/script-src 'self' 'wasm-unsafe-eval'; connect-src 'none'; worker-src 'none'/);
+  const a=await f.requete(racine+'espeak-ng_1.52.0+dfsg.orig.tar.gz',{vars});
+  assert.equal(a.status,200);
+  assert.equal(a.headers.get('Content-Type'),'application/gzip');
+  assert.doesNotMatch(a.headers.get('Content-Security-Policy')||'',/wasm-unsafe-eval/);
+  const page=await f.requete('/',{vars});
+  assert.doesNotMatch(page.headers.get('Content-Security-Policy')||'',/wasm-unsafe-eval|unsafe-eval/);
+  assert.deepEqual(f.assets,[p,racine+'espeak-ng_1.52.0+dfsg.orig.tar.gz','/index.html']);
+});

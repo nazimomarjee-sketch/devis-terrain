@@ -1,3 +1,5 @@
+import packVoix from '../voix-src/pack.json' with {type:'json'};
+const ACTIFS_VOCAUX=new Set(Object.values(packVoix).map(e=>e.chemin));
 import planning from '../scripts/tournee-airtable.cjs';
 import portefeuille from '../scripts/portefeuille-airtable.cjs';
 import {lirePhotos,routePhotos} from './photos-airtable.mjs';
@@ -121,14 +123,24 @@ export function construireWorker({transport=(...a)=>fetch(...a),maintenant=Date.
           'Cross-Origin-Resource-Policy':'same-origin','Content-Security-Policy':"default-src 'none'; sandbox"});
         return r ? json(r.corps,r.statut) : json({erreur:'Accès aux données Airtable indisponible.'},503);
       }
+      const vocal=path.startsWith('/voix-fr/');
+      const nomVocal=ACTIFS_VOCAUX.has(path);
+      if(vocal && (!nomVocal || url.search || env.ODICOLOR_CF_VOIX_FR_ACTIF!=='oui'))return json({erreur:'Introuvable.'},404);
       if(api||path.startsWith('/auth/')||path===LOGIN||path.startsWith('/cdn-cgi/')||
-          !/^\/[A-Za-z0-9._/-]*$/.test(path)||path.includes('//'))return json({erreur:'Introuvable.'},404);
+          (!nomVocal && !/^\/[A-Za-z0-9._/-]*$/.test(path))||path.includes('//'))return json({erreur:'Introuvable.'},404);
       if(path==='/bureau')return sansCache(null,308,{Location:'/bureau/'});
       const cible=path==='/'?'/index.html':path==='/bureau/'?'/bureau/index.html':path;
       const asset=await env.ASSETS.fetch(new Request(c.origin+cible,{method:req.method}));
       if(asset.status!==200)return json({erreur:'Introuvable.'},404);
       const headers=new Headers(asset.headers);
       for(const [k,v] of Object.entries(SECURITY))headers.set(k,v);
+      if(vocal && /\.m?js$/.test(cible)){
+        headers.set('Content-Type','text/javascript; charset=utf-8');
+        headers.set('Content-Security-Policy',"default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'none'; worker-src 'none'; base-uri 'none'");
+      }
+      if(vocal && /\.(?:md|txt|dsc|sh)$/.test(cible))headers.set('Content-Type','text/plain; charset=utf-8');
+      if(vocal && cible.endsWith('.tar.gz'))headers.set('Content-Type','application/gzip');
+      if(vocal && cible.endsWith('.tar.xz'))headers.set('Content-Type','application/x-xz');
       return new Response(req.method==='HEAD'?null:asset.body,{status:200,headers});
     }catch{return json({erreur:'Accès indisponible.'},503);}
   }};

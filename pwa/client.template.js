@@ -16,7 +16,7 @@
   // Le gestionnaire de démarrage attend cette promesse avant toute migration.
   ready.catch(()=>{});
   const asset=name=>{if(!assets[name])throw new Error('Ressource de cette version absente : '+name);return assets[name];};
-  window.ODICOLOR_PWA={release,ready,asset,integrity:name=>'sha256-'+btoa(String.fromCharCode(...new URL(asset(name),location.href).searchParams.get('odicolor').match(/../g).map(h=>parseInt(h,16))))};
+  window.ODICOLOR_PWA={release,ready,asset,voixFR:__ODICOLOR_VOIX_FR__,integrity:name=>'sha256-'+btoa(String.fromCharCode(...new URL(asset(name),location.href).searchParams.get('odicolor').match(/../g).map(h=>parseInt(h,16))))};
   if('serviceWorker' in navigator)ready.then(async()=>{
     const reg=await navigator.serviceWorker.register('sw.js',{updateViaCache:'none'});
     // Une vraie mise à jour = un worker en attente ALORS QU'une version est déjà active. À la première installation, le worker passe brièvement par « waiting » : ce n'est pas une mise à jour.

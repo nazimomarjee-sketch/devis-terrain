@@ -1,5 +1,5 @@
 {
-  "id": "2d762174efabb3e2ae3af46d2a287452ce82aed1d5f3b216441faf7077f442c3",
+  "id": "0270ceb99ebbf9cbaf26ae4b50ed1708504a440efa7a15a4f6afbe0d52f0cb11",
   "assets": [
     {
       "path": "accueil-v23.css",
@@ -99,7 +99,7 @@
     },
     {
       "path": "charlie-dialogue-ui-v51.js",
-      "sha256": "615448944653ff69a0020410e4cd1216c9d9397bf92281ebd32b5c47db11d034"
+      "sha256": "d6797923fa75fd22d12ab4edc437c0898764c0afe04b5dd3fd8fed04e80f7a44"
     },
     {
       "path": "charlie-dialogue-v51.js",
@@ -128,6 +128,10 @@
     {
       "path": "charlie-tournee-v50.js",
       "sha256": "4d64ed7737762f1d17c9df311532ee128feb65029308fe72efcbc0fbab95e66e"
+    },
+    {
+      "path": "charlie-voix-pack-v53.js",
+      "sha256": "9877098222a06532f5b3eaae073f19acf9b2fa49ab09112b7561d9538ca2c3e9"
     },
     {
       "path": "cockpit-v48.js",
@@ -207,7 +211,7 @@
     },
     {
       "path": "index.html",
-      "sha256": "c0f7697bb8b34624fced16780b13c36cb32767de291bb022069f5bacea2e7097"
+      "sha256": "fab02c1947a762d12762cd374efe6846f520f5ed5f1aaa0eef301a68bfd4b524"
     },
     {
       "path": "logo-96.png",
@@ -251,7 +255,7 @@
     },
     {
       "path": "pwa-client.js",
-      "sha256": "89cb69338ca24f398760863bfa7c66e30920127f1370b3b35757323c33734efc"
+      "sha256": "58c17a4ccfd68bc101cfcda4c91556af3f73012a29ddf6e4c55d1c0a6462607e"
     },
     {
       "path": "rappels-produits-v24.js",

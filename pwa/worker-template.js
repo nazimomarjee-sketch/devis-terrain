@@ -49,9 +49,27 @@ async function immutable(request,event){
 self.addEventListener('message',event=>{
   if(event.data==='ODICOLOR_AUTH_V1' && event.ports[0])event.ports[0].postMessage('ODICOLOR_AUTH_V1');
 });
+const CODE_VOIX=__ODICOLOR_CODE_VOIX__;
+async function codeVoix(request,sha){
+  const cache=await caches.open('odicolor-voix-fr-code-v1');
+  const r=await cache.match(request.url+'?sha256='+sha);
+  if(r){
+    const bytes=await r.clone().arrayBuffer();
+    const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+    if(digest===sha)return new Response(bytes,{headers:{'Content-Type':'text/javascript; charset=utf-8','Content-Security-Policy':"default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'none'; worker-src 'none'; base-uri 'none'",'X-Content-Type-Options':'nosniff'}});
+  }
+  // Uniquement le téléchargement explicite du chargeur peut joindre le serveur.
+  // Une importation/exécution a besoin de la copie dont l’empreinte est attestée.
+  return request.destination==='' ? fetch(request) : Response.error();
+}
 self.addEventListener('fetch',event=>{
   const request=event.request,u=new URL(request.url);
   if(request.method!=='GET'||u.origin!==self.location.origin||!['http:','https:'].includes(u.protocol))return;
+  if(Object.hasOwn(CODE_VOIX,u.pathname)&&!u.search&&request.mode!=='navigate'){
+    event.respondWith(codeVoix(request,CODE_VOIX[u.pathname]));return;
+  }
+  // Source GPL et binaires : accès propriétaire réseau direct, jamais le shell.
+  if(u.pathname.startsWith(new URL('voix-fr/',self.registration.scope).pathname))return;
   // L'API protégée ne passe jamais par le shell ou le cache du service worker.
   if(u.pathname.startsWith(new URL('api/',self.registration.scope).pathname))return;
   // Le callback d'authentification est une navigation réseau et ne doit jamais servir le shell.

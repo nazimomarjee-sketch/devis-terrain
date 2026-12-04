@@ -1,0 +1,104 @@
+{
+  "ESPEAK-DEBIAN-COPYRIGHT.txt": {
+    "chemin": "/voix-fr/v1/ESPEAK-DEBIAN-COPYRIGHT.txt",
+    "octets": 3877,
+    "sha256": "bf721eede49d50f84bd2c50f96888629ced572b66ad4087c7a224c4a5e1193bb",
+    "famille": "tts-legal"
+  },
+  "ESPEAK-LICENSE.txt": {
+    "chemin": "/voix-fr/v1/ESPEAK-LICENSE.txt",
+    "octets": 35149,
+    "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+    "famille": "tts-legal"
+  },
+  "ESPEAK-RUNTIME-SHA256SUMS.txt": {
+    "chemin": "/voix-fr/v1/ESPEAK-RUNTIME-SHA256SUMS.txt",
+    "octets": 416,
+    "sha256": "b1b75d3ed57bc22e5fbafb724952a7ae360bd3cd754f5bfeb5e294c4e4661b76",
+    "famille": "tts-legal"
+  },
+  "ESPEAK-SOURCE-SHA256SUMS.txt": {
+    "chemin": "/voix-fr/v1/ESPEAK-SOURCE-SHA256SUMS.txt",
+    "octets": 502,
+    "sha256": "f76fa5b23d22ad6b6efdb4d1403eaac8a22d8dcbfc4b9a7359b864148b79af82",
+    "famille": "tts-legal"
+  },
+  "ESPEAK-SOURCE.md": {
+    "chemin": "/voix-fr/v1/ESPEAK-SOURCE.md",
+    "octets": 4344,
+    "sha256": "7997d980d7e09adcbcdb6f92111e3401bc0057de5500ac12e83f0f85f524c3be",
+    "famille": "tts-legal"
+  },
+  "espeak-ng-upstream-4870adfa.tar.gz": {
+    "chemin": "/voix-fr/v1/espeak-ng-upstream-4870adfa.tar.gz",
+    "octets": 17747711,
+    "sha256": "cd83f84c4e495f281ac14e919aecf2834306ec1ea1b498de8ef6000f3a0f90de",
+    "famille": "tts-legal"
+  },
+  "espeak-ng-wasm-build-6177801d.tar.gz": {
+    "chemin": "/voix-fr/v1/espeak-ng-wasm-build-6177801d.tar.gz",
+    "octets": 49665,
+    "sha256": "06cc3cfd7ad68cb3fbb20f3fb69ee469ef8954b0543d4d74098837e36997e3bf",
+    "famille": "tts-legal"
+  },
+  "espeak-ng.data": {
+    "chemin": "/voix-fr/v1/espeak-ng.data",
+    "octets": 659317,
+    "sha256": "a853328ae79099a9dd5753a5e07f7585318872e98adf75f17d7b93f696a3de35",
+    "famille": "tts-data"
+  },
+  "espeak-ng.mjs": {
+    "chemin": "/voix-fr/v1/espeak-ng.mjs",
+    "octets": 69454,
+    "sha256": "980112c4d3f929df1dd180bbc67a0407d15fb51c37fbd056c12659409566b9e1",
+    "famille": "tts-code"
+  },
+  "espeak-ng.wasm": {
+    "chemin": "/voix-fr/v1/espeak-ng.wasm",
+    "octets": 373011,
+    "sha256": "c2f2b258ab6025b221714c8499962ef63e7f1e4c9aba3ec76e527fb27ed730fe",
+    "famille": "tts-data"
+  },
+  "espeak-ng_1.52.0+dfsg-5.debian.tar.xz": {
+    "chemin": "/voix-fr/v1/espeak-ng_1.52.0+dfsg-5.debian.tar.xz",
+    "octets": 50116,
+    "sha256": "d253d81d2815194e2c13c1af77b6761c43db48848ca423430b4a8c416359b813",
+    "famille": "tts-legal"
+  },
+  "espeak-ng_1.52.0+dfsg-5.dsc": {
+    "chemin": "/voix-fr/v1/espeak-ng_1.52.0+dfsg-5.dsc",
+    "octets": 2609,
+    "sha256": "8d79bd4d12db56461ff02f7e7a4ba78b6c37b3c4cdbceefcf75cd76029883680",
+    "famille": "tts-legal"
+  },
+  "espeak-ng_1.52.0+dfsg.orig.tar.gz": {
+    "chemin": "/voix-fr/v1/espeak-ng_1.52.0+dfsg.orig.tar.gz",
+    "octets": 16464682,
+    "sha256": "d2a886bae3547a15c52801cb37e415230834a7ee7f9a57352b98d60454d97cea",
+    "famille": "tts-legal"
+  },
+  "fr-male-data.bin": {
+    "chemin": "/voix-fr/v1/fr-male-data.bin",
+    "octets": 64106,
+    "sha256": "04b2f91517abe47050236bb904cf364cbb01fb8901d26d20df4d651046fa91ce",
+    "famille": "tts-data"
+  },
+  "manifest.json": {
+    "chemin": "/voix-fr/v1/manifest.json",
+    "octets": 1240,
+    "sha256": "8d64f987c0c500ab79e07f0830702b0958b55df1ab0fb51dcc690897dbc84da8",
+    "famille": "tts-legal"
+  },
+  "repack-french-data.sh": {
+    "chemin": "/voix-fr/v1/repack-french-data.sh",
+    "octets": 528,
+    "sha256": "0ca27a6e34f4ef7f81ff1b93c98b60f92a84b797780eddecaf56f0d0bd2c6649",
+    "famille": "tts-legal"
+  },
+  "tts-espeak-fr.worker.mjs": {
+    "chemin": "/voix-fr/v1/tts-espeak-fr.worker.mjs",
+    "octets": 3114,
+    "sha256": "cc65fae7edb921dc2cea899ddb1ebdf744e1bed34c801217096eb6954f884208",
+    "famille": "tts-code"
+  }
+}
