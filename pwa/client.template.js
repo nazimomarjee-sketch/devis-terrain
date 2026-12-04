@@ -19,8 +19,51 @@
   window.ODICOLOR_PWA={release,ready,asset,voixFR:__ODICOLOR_VOIX_FR__,integrity:name=>'sha256-'+btoa(String.fromCharCode(...new URL(asset(name),location.href).searchParams.get('odicolor').match(/../g).map(h=>parseInt(h,16))))};
   if('serviceWorker' in navigator)ready.then(async()=>{
     const reg=await navigator.serviceWorker.register('sw.js',{updateViaCache:'none'});
-    // Une vraie mise à jour = un worker en attente ALORS QU'une version est déjà active. À la première installation, le worker passe brièvement par « waiting » : ce n'est pas une mise à jour.
-    const waiting=()=>{if(reg.waiting&&reg.active)dispatchEvent(new Event('odicolor-update-ready'))};
-    waiting();reg.addEventListener('updatefound',()=>{const worker=reg.installing;if(worker)worker.addEventListener('statechange',waiting)});
+    const surveilles=new WeakSet(), annonces=new WeakSet();
+    function attendre(){
+      const w=reg.waiting;
+      // Une première installation n’est pas une mise à jour.
+      if(!w||!reg.active||annonces.has(w))return;
+      annonces.add(w);
+      let canal;
+      const annoncer=version=>{
+        canal?.port1.close();
+        if(reg.waiting===w && reg.active)
+          dispatchEvent(new CustomEvent('odicolor-update-ready',{detail:{version}}));
+      };
+      try {
+        canal=new MessageChannel();
+        const delai=setTimeout(()=>annoncer(null),650);
+        canal.port1.onmessage=({data})=>{
+          clearTimeout(delai);
+          annoncer(typeof data==='string'&&/^[a-f0-9]{12}$/.test(data)?data:null);
+        };
+        try { w.postMessage('ODICOLOR_UPDATE_RELEASE_V1',[canal.port2]); }
+        catch(_){clearTimeout(delai);annoncer(null);}
+      }catch(_){annoncer(null);}
+    }
+    function surveiller(){
+      const w=reg.installing;
+      if(w&&!surveilles.has(w)){
+        surveilles.add(w);
+        w.addEventListener('statechange',()=>{if(w.state==='installed')attendre();});
+      }
+      attendre();
+    }
+    reg.addEventListener('updatefound',surveiller);
+    // register() peut rendre un worker déjà en cours d’installation.
+    surveiller();
+    let dernier=0,verification=null;
+    function verifierMiseAJour(){
+      surveiller();
+      const maintenant=Date.now();
+      if(document.hidden||!navigator.onLine||reg.waiting||reg.installing||verification||maintenant-dernier<45000)return;
+      dernier=maintenant;
+      verification=reg.update().catch(()=>{}).finally(()=>{verification=null;surveiller();});
+    }
+    document.addEventListener('visibilitychange',verifierMiseAJour);
+    addEventListener('online',verifierMiseAJour);
+    addEventListener('pageshow',verifierMiseAJour);
+    verifierMiseAJour();
   }).catch(error=>{console.warn('Copie hors ligne non prête',error.message)});
 })();

@@ -1762,6 +1762,7 @@ async function pageCatalogue() {
     res.replaceChildren(...(q.value.trim() ? (r.length ? r.map(a => h('a', { class: 'ligne', href: '#/article/' + encodeURIComponent(a.code), style: 'color:inherit;text-decoration:none' }, h('span', { class: 'g' }, h('strong', {}, a.des), h('br'), h('small', {}, a.code)), h('span', { class: 'prix' }, eur(a.pu)))) : [h('p', { class: 'vide' }, 'Aucun article trouvé.')]) : []));
   });
   montrer('Catalogue',
+    window.ODICOLOR_OFFRE_CARSYSTEM?.panneau({h,lire:k=>get('meta',k),ecrire:(k,v)=>put('meta',v,k),date:aujourdhui}),
     h('p', { class: 'mut' }, CAT.length + ' article(s). Pas de gestion de stock. Pas de prix d’achat ni de marge sur ce téléphone.'),
     q, res,
     rapport ? [h('h2', {}, 'Dernier import · ' + new Date(rapport.date).toLocaleString('fr-FR')), rapportNode(rapport.fichier, rapport.rep)] : null);

@@ -34,21 +34,18 @@
     app.append(zone);
   };
 
-  function banniererMiseAJour() {
+  function banniererMiseAJour(e) {
     if (document.getElementById('v25-maj')) return;
+    const version=e?.detail?.version;
     const info = h('div', {id:'v25-maj',class:'v25-maj',role:'status'},
       h('strong', {}, 'Mise à jour de l’application prête'),
-      h('p', {}, 'Enregistre tes saisies et télécharge une sauvegarde. Ferme ensuite toutes les fenêtres ODICOLOR, puis rouvre l’application pour utiliser la nouvelle version. « Plus tard » conserve la session actuelle.'),
+      typeof version==='string'&&/^[a-f0-9]{12}$/.test(version)?h('p',{class:'mut'},'Version '+version):null,
+      h('p', {}, 'Enregistre tes saisies. Ferme ODICOLOR dans les applications récentes et ferme ses onglets Chrome. Rouvre ensuite le même lien en ligne. Ne vide pas les données du site.'),
       h('div', {class:'actions'},
         h('button', {class:'btn sec',onclick:()=>info.remove()}, 'Plus tard')));
     document.body.append(info);
   }
 
-  if ('serviceWorker' in navigator) {
-    addEventListener('odicolor-update-ready', banniererMiseAJour);
-    navigator.serviceWorker.ready.then(reg => {
-      if (reg && typeof reg.update === 'function' && navigator.onLine) reg.update().catch(() => {});
-      if (reg && reg.waiting) banniererMiseAJour();
-    }).catch(() => {});
-  }
+  if ('serviceWorker' in navigator) addEventListener('odicolor-update-ready', banniererMiseAJour);
+
 })();

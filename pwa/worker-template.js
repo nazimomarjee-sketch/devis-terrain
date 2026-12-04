@@ -47,7 +47,9 @@ async function immutable(request,event){
   return unavailable();
 }
 self.addEventListener('message',event=>{
-  if(event.data==='ODICOLOR_AUTH_V1' && event.ports[0])event.ports[0].postMessage('ODICOLOR_AUTH_V1');
+  const port=event.ports[0];
+  if(event.data==='ODICOLOR_AUTH_V1'&&port)port.postMessage('ODICOLOR_AUTH_V1');
+  if(event.data==='ODICOLOR_UPDATE_RELEASE_V1'&&port)port.postMessage(RELEASE_MANIFEST.id.slice(0,12));
 });
 const CODE_VOIX=__ODICOLOR_CODE_VOIX__;
 async function codeVoix(request,sha){

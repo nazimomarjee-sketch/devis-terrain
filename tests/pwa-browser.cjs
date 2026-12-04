@@ -9,7 +9,7 @@ const delay=ms=>new Promise(r=>setTimeout(r,ms));
 before(async()=>{
   temp=fs.mkdtempSync(path.join(os.tmpdir(),'odicolor-pwa-'));alternate=path.join(temp,'B');fs.mkdirSync(alternate);
   manifestA=JSON.parse(fs.readFileSync(path.join(root,'pwa-release.json'),'utf8'));
-  for(const f of [...manifestA.assets.map(e=>e.path),'pwa/index.template.html','pwa/recuperation-v47.template.html','pwa/client.template.js','pwa/worker-template.js','scripts/build-pwa.cjs']){const out=path.join(alternate,f);fs.mkdirSync(path.dirname(out),{recursive:true});fs.copyFileSync(path.join(root,f),out);}
+  for(const f of [...manifestA.assets.map(e=>e.path),'pwa/index.template.html','pwa/recuperation-v47.template.html','pwa/client.template.js','pwa/worker-template.js','voix-src/pack.json','scripts/build-pwa.cjs']){const out=path.join(alternate,f);fs.mkdirSync(path.dirname(out),{recursive:true});fs.copyFileSync(path.join(root,f),out);}
   fs.appendFileSync(path.join(alternate,'pwa/client.template.js'),'\n/* Variante synthétique B pour vérifier le changement de version. */\n');
   manifestB=require('../scripts/build-pwa.cjs')(alternate);
   legacy=require('../scripts/preparer-retour-v47.cjs').prepare(path.join(temp,'V47')).destination;
@@ -26,7 +26,7 @@ before(async()=>{
     res.end(fs.readFileSync(file));
   });
   await new Promise((r,j)=>{server.once('error',j);server.listen(0,'127.0.0.1',r)});origin='http://127.0.0.1:'+server.address().port;
-  browser=await chromium.launch({headless:true,args:['--no-sandbox']});
+  browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM || undefined,args:['--no-sandbox']});
 });
 after(async()=>{await browser?.close();if(server?.listening)await new Promise(r=>server.close(r));if(temp)fs.rmSync(temp,{recursive:true,force:true});});
 async function installed(context,old=false){
@@ -64,9 +64,15 @@ for(const failure of ['bad-503','bad-sha'])test('installation '+failure+' refus�
 test('mise à jour en attente : saisie conservée, activation à la fermeture, aucun mélange',async()=>{
   mode='A';const context=await browser.newContext();let page=await installed(context);
   await page.locator('input[aria-label="Nom sur le devis"]').fill('BROUILLON SYNTHETIQUE NON ENREGISTRE');
-  mode='B';await waiting(page);assert.equal(await page.locator('input[aria-label="Nom sur le devis"]').inputValue(),'BROUILLON SYNTHETIQUE NON ENREGISTRE');assert.equal(await page.evaluate(()=>ODICOLOR_PWA.release),manifestA.id);
+  await page.evaluate(()=>putMany('clients',[{id:2,nom:'GARAGE MÉMORISÉ'}]));
+  await context.setOffline(true);
+  await page.clock.setFixedTime(new Date(Date.now()+60000));
+  mode='B';await context.setOffline(false);
+  await page.getByText('Version '+manifestB.id.slice(0,12),{exact:true}).waitFor();
+  assert.equal(await page.locator('input[aria-label="Nom sur le devis"]').inputValue(),'BROUILLON SYNTHETIQUE NON ENREGISTRE');assert.equal(await page.evaluate(()=>ODICOLOR_PWA.release),manifestA.id);
   await page.getByRole('button',{name:'Plus tard',exact:true}).click();assert.equal(await page.evaluate(()=>ODICOLOR_PWA.release),manifestA.id);
   page=await nextVersion(context,page);assert.equal(await page.evaluate(()=>ODICOLOR_PWA.release),manifestB.id);
+  assert.equal(await page.evaluate(async()=>(await get('clients',2)).nom),'GARAGE MÉMORISÉ');
   const old=manifestA.assets.find(e=>e.path==='pwa-client.js');const text=await page.evaluate(async url=>(await fetch(url)).text(),'pwa-client.js?odicolor='+old.sha256);assert.ok(text.includes(manifestA.id));
   assert.equal(await page.evaluate(async()=>(await fetch('app.js')).status),503);
   assert.equal(await page.evaluate(async()=>(await fetch('app.js?odicolor='+'0'.repeat(64))).status),503);

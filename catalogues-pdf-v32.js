@@ -187,6 +187,12 @@
         h('p',{class:'v32-count'},tous.length+' PDF · '+taille(somme)+' stockés localement')),
       h('h2',{},'Catalogues fournisseurs officiels'),
       h('section',{class:'carte v34-carsystem'},
+        h('strong',{},'CARSYSTEM · Catalogue produits 2026/27'),
+        h('p',{class:'mut'},'Édition officielle en anglais. Présentation des produits, pas de tarif de vente ODICOLOR.'),
+        h('a',{class:'btn',href:'https://www.carsystem.org/fileadmin/CS-Kataloge-2026/Carsystem-product-catalogue-HQ-2026-27-EN.pdf',target:'_blank',rel:'noopener noreferrer',
+          referrerPolicy:'no-referrer'},'Voir le catalogue officiel 2026/27 (EN)')),
+
+      h('section',{class:'carte v34-carsystem'},
         h('div',{class:'v34-cs-header'},
           h('span',{class:'v32-pdf-icon'},'PDF'),
           h('span',{},

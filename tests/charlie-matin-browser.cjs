@@ -35,7 +35,7 @@ test('Samsung émulé : planning privé, consentement GPS, estimation, Waze, con
       await page.getByLabel('Ta question',{exact:true}).fill(q);
       await page.getByRole('button',{name:'Envoyer la question',exact:true}).click();
     };
-    await demander('Mon briefing de ce matin');
+    await demander('Quel est mon prochain garage ?');
     await page.getByRole('button',{name:'Ouvrir ma tournée avec Laurent',exact:true}).click();
     assert.equal(await page.evaluate(()=>document.activeElement.textContent),'Préparer ma tournée');
     await bloc.getByRole('button',{name:'Préparer ma tournée'}).click();
@@ -64,8 +64,8 @@ test('Samsung émulé : planning privé, consentement GPS, estimation, Waze, con
     await bloc.getByRole('button',{name:'Préparer ma tournée'}).click();
     await bloc.getByText(/ESTIMATION, sans trafic Waze/).waitFor();
     await page.getByRole('button',{name:'Parler à CHARLIE',exact:true}).click();
-    await demander('Par qui je commence ?');
-    await page.getByRole('log').getByText(/Premier garage recommandé.*Garage B Test/).waitFor();
+    await demander('Quel est mon prochain garage ?');
+    await page.getByRole('log').getByText(/pas le suivi des passages.*Premier garage recommandé.*Garage B Test/).waitFor();
     await page.evaluate(()=>window.dispatchEvent(new Event('offline')));
     assert.equal(await page.getByRole('log').innerText(),'');
     assert.equal(await bloc.getByText('Garage A Test',{exact:true}).count(),0);

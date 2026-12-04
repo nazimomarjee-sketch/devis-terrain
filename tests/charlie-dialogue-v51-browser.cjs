@@ -38,7 +38,7 @@ test('dialogue sur l’entrée protégée : contexte local, seule requête Airta
     });
     const page=await context.newPage(),erreurs=[];page.on('pageerror',e=>erreurs.push(e.message));
     await installer(page);
-    await ask(page,'Quel est mon prochain garage ?');
+    await ask(page,'Quel est mon prochain garage dans la tournée du téléphone ?');
     await page.getByText('Prochain arrêt : Garage Azur Test à 09:15', {exact:false}).waitFor();
     await ask(page,'Et son adresse ?');
     await page.getByText('Garage Azur Test : 11 rue Test', {exact:false}).waitFor();
@@ -96,7 +96,7 @@ test('micro/lecture câblés uniquement via une capacité française expliciteme
     await page.getByRole('button',{name:'Parler',exact:true}).click();
     await page.getByText('Écoute locale…',{exact:true}).waitFor();
     await page.evaluate(()=>{
-      const r=[{transcript:'Quel est mon prochain garage ?'}];r.isFinal=true;
+      const r=[{transcript:'Quel est mon prochain garage dans la tournée du téléphone ?'}];r.isFinal=true;
       window.audioTest.last.onresult({results:[r]});window.audioTest.last.onend();
     });
     await page.getByText('Prochain arrêt : Garage Azur Test à 09:15',{exact:false}).waitFor();
@@ -150,7 +150,7 @@ test('aucune capture différée après masquage, micros et lecture exclusifs, re
     await page.getByRole('button',{name:'Vérifier le micro local',exact:true}).click();
     await enAttente(1);await resolve();
     await page.getByRole('button',{name:'Parler',exact:true}).waitFor();
-    await ask(page,'Quel est mon prochain garage ?');
+    await ask(page,'Quel est mon prochain garage dans la tournée du téléphone ?');
     await page.getByText('Prochain arrêt : Garage Azur Test à 09:15',{exact:false}).waitFor();
 
     await rapport();await enAttente(1);
@@ -175,7 +175,7 @@ test('aucune capture différée après masquage, micros et lecture exclusifs, re
     assert.deepEqual(await etat(),[2,0,1,0,0]);
     assert.ok(await page.evaluate(()=>window.panneauBF===document.querySelector('.charlie-dialogue')));
     await page.getByRole('button',{name:'Parler à CHARLIE',exact:true}).click();
-    await ask(page,'Quel est mon prochain garage ?');
+    await ask(page,'Quel est mon prochain garage dans la tournée du téléphone ?');
     await page.getByText('Prochain arrêt : Garage Azur Test à 09:15',{exact:false}).waitFor();
   } finally {await context.close();}
 });

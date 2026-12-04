@@ -1,5 +1,5 @@
 {
-  "id": "c3c1f83da75216477cb2f2ba58877a13e295768e21beecd33c7dc39d67bb814d",
+  "id": "2f21a1f2dbcfd74d851fc45a4b9ec6f9055bc849d65245b56eb1fc4c9a1464f9",
   "assets": [
     {
       "path": "accueil-v23.css",
@@ -19,7 +19,7 @@
     },
     {
       "path": "app.js",
-      "sha256": "70fe26a9d6730705a12c0d6d221eb69b005a3df105d114cb0d2f823a95533f1c"
+      "sha256": "c4175544c4a59f3eb9f0087df28f50ba6487196bd8fe3d8d5fd8ddc7f4b9bd77"
     },
     {
       "path": "apparence-v26.css",
@@ -83,7 +83,7 @@
     },
     {
       "path": "catalogues-pdf-v32.js",
-      "sha256": "2cf69840493d4eb11046ace9ee1eedb8dbd1b3266f17a5acc6bea17c64fc74e3"
+      "sha256": "b7f14dac5c30dafbeca2481efe46a2bcc1e7fff667b5089a6b25dbfb5cfdb7f6"
     },
     {
       "path": "charlie-commercial-v50.js",
@@ -103,7 +103,7 @@
     },
     {
       "path": "charlie-dialogue-v51.js",
-      "sha256": "1d80a6a6f546cc2f25a6f8bd30fc27a796338c12f76c7898eb848f765ca29c3c"
+      "sha256": "1e903b4f6f249cf8e6b482645f28bf5c4abbe33a7203e502b093cb2386188f14"
     },
     {
       "path": "charlie-laurent-v50.js",
@@ -151,7 +151,7 @@
     },
     {
       "path": "correctif-v25.js",
-      "sha256": "d69b45cbaffc91e43e8654f99718eab9cc16cec3dbb58173f0d412b737236e01"
+      "sha256": "8beebe22378e876118c116f7cbf3068db52f6976b8a8ab19a310687c4d0c59d6"
     },
     {
       "path": "demo-v48.js",
@@ -211,7 +211,7 @@
     },
     {
       "path": "index.html",
-      "sha256": "ed206f63cb153e56b715a69eae61660ff6702671756bcc77ebc899c83dee4a86"
+      "sha256": "d1912141b08a365bddcb084f53a5de39584710670ea380acf9f3cd2d8a6c6629"
     },
     {
       "path": "logo-96.png",
@@ -232,6 +232,10 @@
     {
       "path": "odicolor-logo-officiel.png",
       "sha256": "dfeb583bb413a896fee26f18edcf8ca4d70506c053dd554b2748a30f7c0fedb9"
+    },
+    {
+      "path": "offre-carsystem.js",
+      "sha256": "0a14dc0c2d3d3cd07951a76b176c8b51c1a78fae61b9aa0bcf1d96002cd7b4cc"
     },
     {
       "path": "parcours-garage-v30.css",
@@ -255,7 +259,7 @@
     },
     {
       "path": "pwa-client.js",
-      "sha256": "28f79e0dc47ac39eb229e3dbeafa0a198a71c7807d7c2914dc92c6507dd408a5"
+      "sha256": "9fab47012e74e721a8d91084ba9b5a8d36d75f6e0915f2bde905eb934d269af6"
     },
     {
       "path": "rappels-produits-v24.js",

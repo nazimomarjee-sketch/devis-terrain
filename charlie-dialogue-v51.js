@@ -96,7 +96,10 @@
       const finit = /\b(?:a (?:quelle|quel) heure (?:est ce que )?(?:je|j) (?:vais )?(?:termine|terminer|finis|finir)|heure de fin de (?:ma|la) tournee)\b/.test(n);
       const commence = /\b(?:par (?:qui|quel garage) (?:est ce que )?je (?:vais )?(?:commence|commencer)|qui (?:je vois|voir) en premier|quel est mon premier (?:garage|client))\b/.test(n);
       const estMatin = /\bbriefing (?:de |pour )?(?:ce |du )?matin\b|\b(?:ma|la) tournee (?:de )?(?:ce|du) matin\b/.test(n);
-      if (finit || commence || estMatin) {
+      // Seulement la demande autonome pour aujourd’hui : une date ou une tournée du téléphone reste traitée plus bas.
+      const prochain = /^(?:(?:aujourd hui|ce matin) )?(?:(?:quel(?:le)? est|c est quoi|c est lequel|donne moi|montre moi) )?(?:mon|ma|le|la) prochain(?:e)? (?:garage|client|visite|arret)(?: (?:aujourd hui|ce matin))?$/.test(n)
+        || /^(?:(?:quel (?:garage|client) (?:je vois|je visite) ensuite)|(?:je vais chez qui ensuite))(?: (?:aujourd hui|ce matin))?$/.test(n);
+      if (finit || commence || estMatin || prochain) {
         // Les dates passées/futures se choisissent dans la vue, jamais à partir du briefing d’aujourd’hui.
         if (/\b(?:demain|hier|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\b/.test(n) || /\d[/-]\d/.test(q)) {
           return {...reponse('Choisis la date dans « Ma tournée avec Laurent », puis appuie sur « Préparer ma tournée ». '),matin:true};
@@ -111,7 +114,7 @@
         const premier = s.nom ? (s.optimise ? 'Premier garage recommandé selon l’estimation locale : ' :
           'Premier garage dans le planning de Laurent (pas un ordre optimisé) : ') + s.nom + '.' : 'Aucun arrêt prévu.';
         const action = s.nom ? ' Action sur place : ' + (s.action || 'aucune action renseignée.') : '';
-        const texte = finit ? fin : commence ? premier + action :
+        const texte = finit ? fin : prochain ? 'Je n’ai pas le suivi des passages pour ce planning. ' + premier + action : commence ? premier + action :
           'Tournée' + date + (s.zone ? ', secteur ' + s.zone : '') + ' : ' + s.total + ' arrêt(s). ' + premier + action + ' ' + fin;
         return {...reponse(texte, 'Ma tournée avec Laurent · ' + court(s.date)),matin:true};
       }

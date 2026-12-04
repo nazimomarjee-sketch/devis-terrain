@@ -13,3 +13,31 @@ test('le worker embarque exactement le manifeste vérifié',()=>{assert.ok(sw.in
 test('le chargeur Excel utilise l’URL et l’intégrité de la version de sa page',()=>{const app=read('app.js');assert.match(app,/ODICOLOR_PWA.asset\('xlsx.mini.min.js'\)/);assert.match(app,/ODICOLOR_PWA.integrity\('xlsx.mini.min.js'\)/);});
 test('construction reproductible et artefacts à jour',()=>require('../scripts/build-pwa.cjs')(root,true));
 test('version commerciale conservée et aucun rechargement automatique de mise à jour',()=>{assert.match(read('imports-centralises-v40.js'),/ODICOLOR Solution · v47/);assert.doesNotMatch(read('correctif-v25.js'),/location.reload/);});
+test('le client observe une installation déjà engagée ; la reprise vérifie sans boucle ni réveil caché',async()=>{
+  const vm=require('node:vm');
+  const doc=new EventTarget();doc.hidden=false;
+  const reg=new EventTarget();reg.active={};reg.waiting=null;
+  const installer=new EventTarget();installer.state='installing';reg.installing=installer;
+  let actualisations=0,maintenant=200000;
+  reg.update=async()=>{actualisations++};
+  const fenetre=new EventTarget(),annonces=[];
+  fenetre.addEventListener('odicolor-update-ready',e=>annonces.push(e.detail.version));
+  const navigator={onLine:true,serviceWorker:{register:async()=>reg}};
+  const sandbox={navigator,document:doc,window:{},setTimeout,clearTimeout,MessageChannel,CustomEvent,Event,
+    Date:{now:()=>maintenant},addEventListener:fenetre.addEventListener.bind(fenetre),dispatchEvent:fenetre.dispatchEvent.bind(fenetre)};
+  const finir=()=>new Promise(r=>setImmediate(r));
+  vm.runInNewContext(read('pwa-client.js'),sandbox);
+  fenetre.dispatchEvent(new Event('load'));await finir();
+  assert.equal(actualisations,0);
+  installer.state='installed';reg.installing=null;reg.waiting=installer;
+  installer.postMessage=(m,[port])=>{assert.equal(m,'ODICOLOR_UPDATE_RELEASE_V1');port.postMessage('123456abcdef');port.close();};
+  installer.dispatchEvent(new Event('statechange'));
+  for(let i=0;i<10&&!annonces.length;i++)await finir();
+  assert.deepEqual(annonces,['123456abcdef']);
+  fenetre.dispatchEvent(new Event('online'));assert.equal(actualisations,0);
+  reg.waiting=null;doc.hidden=true;doc.dispatchEvent(new Event('visibilitychange'));assert.equal(actualisations,0);
+  doc.hidden=false;navigator.onLine=false;doc.dispatchEvent(new Event('visibilitychange'));assert.equal(actualisations,0);
+  navigator.onLine=true;fenetre.dispatchEvent(new Event('online'));await finir();assert.equal(actualisations,1);
+  doc.dispatchEvent(new Event('visibilitychange'));fenetre.dispatchEvent(new Event('pageshow'));await finir();assert.equal(actualisations,1);
+  maintenant+=45000;doc.dispatchEvent(new Event('visibilitychange'));await finir();assert.equal(actualisations,2);
+});

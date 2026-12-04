@@ -9,11 +9,11 @@ const base={auj,clients:[
 ],tournees:{[auj]:{ids:[1],res:{},rdv:{1:'09:15'}},[demain]:{ids:[2],res:{}}},calculerMois:()=>({nFactures:0,nAvoirs:0,totalCents:0})};
 test('dialogue contextuel : garage, adresse, dernière visite, date et prochaine tournée',async()=>{
   const dialogue=D.creer({lireLocal:async()=>base});
-  assert.match((await dialogue.demander('Charlie, quel est mon prochain garage ?')).texte,/Azur Test à 09:15/);
+  assert.match((await dialogue.demander('Charlie, Quel est mon prochain garage dans la tournée du téléphone ?')).texte,/Azur Test à 09:15/);
   assert.match((await dialogue.demander('Et son adresse ?')).texte,/11 rue Test/);
   assert.match((await dialogue.demander('Et la dernière visite ?')).texte,/04\/12\/2026/);
   assert.match((await dialogue.demander('Adresse de Garage Inconnu ?')).texte,/De quel garage/);
-  assert.match((await dialogue.demander('Quel est mon prochain garage ?')).texte,/Azur Test/);
+  assert.match((await dialogue.demander('Quel est mon prochain garage dans la tournée du téléphone ?')).texte,/Azur Test/);
   assert.match((await dialogue.demander('Et demain ?')).texte,/Corail Test sans horaire renseigné le 11\/12\/2026/);
   assert.match((await dialogue.demander('Et son adresse ?')).texte,/pas d’adresse précise.*Corail Test/);
   assert.match((await dialogue.demander('Ma tournée le 31/02/2026')).texte,/date est invalide/);
