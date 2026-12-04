@@ -230,3 +230,36 @@ test('le rendu garde le bon arrêt micro jusqu’au remplacement et ignore un re
     assert.equal(await page.evaluate(()=>combienMicros()),0);
   } finally {await context.close();}
 });
+test('portefeuille privé : affichage et réponse séparés des factures, puis disparition à la déconnexion',async()=>{
+  const context=await browser.newContext(options());
+  try {
+    let owner=true, lectures=0;
+    await context.route(url+'/auth/airtable/session',route=>route.fulfill({json:{disponible:true,active:owner,secondesRestantes:owner?120:0}}));
+    await context.route(url+'/auth/airtable/logout',route=>{owner=false;return route.fulfill({status:204});});
+    await context.route(url+'/api/charlie/portefeuille',route=>{
+      assert.equal(route.request().method(),'GET');assert.equal(route.request().postData(),null);
+      assert.equal(new URL(route.request().url()).search,'');lectures++;
+      return route.fulfill({json:{source:'airtable_import_ebp',nature:'portefeuille_non_factures',controle:'a_controler',
+        depuis:2024,anneeFichier:2027,arreteConnu:false,totalCentimes:1234567,decembreCentimes:98765,decembreProvisoire:true,
+        notes:'NOTE_PRIVEE_FICTIVE'}});
+    });
+    const page=await context.newPage();await installer(page);
+    await page.getByText('Connexion propriétaire et feuille de Laurent',{exact:true}).click();
+    const bouton=page.getByRole('button',{name:'Lire le CA du portefeuille'});
+    await bouton.waitFor();assert.equal(lectures,0);
+    await bouton.click();
+    const fiche=page.locator('.charlie-prive-portefeuille');
+    await fiche.getByText(/Total HT du fichier 2027/).waitFor();
+    assert.match(await fiche.innerText(),/depuis 2024.*ne montre que 2027.*arrêté inconnue/);
+    assert.match(await fiche.innerText(),/Décembre 2027 \(provisoire\) : 987,65/);
+    assert.doesNotMatch(await fiche.innerText(),/NOTE_PRIVEE/);
+    await ask(page,'Quel est le chiffre du portefeuille ?');
+    const fil=page.getByRole('log');
+    await fil.getByText(/pas du chiffre d’affaires facturé vérifié/).waitFor();
+    assert.equal(lectures,2);
+    await page.getByRole('button',{name:'Se déconnecter'}).click();
+    await page.getByText(/Déconnecté. Tes tournées locales/).waitFor();
+    assert.equal(await fiche.innerText(),'');assert.equal(await fil.innerText(),'');
+    assert.doesNotMatch(JSON.stringify(await page.evaluate(()=>ODICOLOR_BACKUP.read(DB.db))),/1234567|NOTE_PRIVEE|98765/);
+  } finally {await context.close();}
+});

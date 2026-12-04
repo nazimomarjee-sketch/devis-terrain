@@ -26,6 +26,7 @@ function requete(port,path,opts={}) {
 async function serveur(t,options={}) {
   const calls=[], plans=[], config=options.config||authCfg;
   let time=1000000000;
+  let portfolioLectures=0;
   let identity=()=>who();
   let beforeToken=()=>{};
   const s=creer({user:'local',pass:'Mot-de-passe-test',mode:options.mode||'terrain-prive',proxyRailway:true,
@@ -36,7 +37,8 @@ async function serveur(t,options={}) {
       return identity();
     }}, proprietaireUnique:true, // ancien réglage ne doit jamais ouvrir de données à un visiteur Basic
     planning:async date=>{plans.push(date);return {statut:200,corps:{date}};},
-    briefing:async()=>({statut:200,corps:{source:'test'}})
+    briefing:async()=>({statut:200,corps:{source:'test'}}),
+    portefeuille:async()=>{portfolioLectures++;return {statut:200,corps:{nature:'test'}};}
   });
   t.after(()=>s.close());s.listen(0,'127.0.0.1');await once(s,'listening');
   const ask=(path,opts)=>requete(s.address().port,path,opts);
@@ -54,7 +56,7 @@ async function serveur(t,options={}) {
     return {tx:cookie.split(';')[0], p:url.searchParams};
   }
   const callback=(p,{code='code-test-opaque',c=''}={})=>CALLBACK+'?'+new URLSearchParams({state:p.get('state'),code,code_challenge:p.get('code_challenge'),code_challenge_method:'S256'})+c;
-  return {ask,begin,callback,calls,plans,changeTime:x=>time+=x,changeIdentity:f=>identity=f,slowToken:f=>beforeToken=f};
+  return {ask,begin,callback,calls,plans,portfolioLectures:()=>portfolioLectures,changeTime:x=>time+=x,changeIdentity:f=>identity=f,slowToken:f=>beforeToken=f};
 }
 test('owner OAuth PKCE sans secret : Basic conserve l’app et perd toutes les données métier ; propriétaire accède sans Basic',async t=>{
   const x=await serveur(t);
@@ -155,4 +157,19 @@ test('une déconnexion interrompt aussi une autorisation déjà en cours ; démo
 test('le service worker laisse les navigations d’authentification hors du cache PWA',()=>{
   const text=require('node:fs').readFileSync(require('node:path').join(__dirname,'../sw.js'),'utf8');
   assert.match(text,/if\(u\.pathname\.startsWith\(new URL\('auth\/',self\.registration\.scope\)\.pathname\)\)return;[\s\S]*if\(request\.mode==='navigate'\)/);
+});
+
+test('portefeuille réservé au propriétaire exact, sans query ou écriture',async t=>{
+  const x=await serveur(t), p='/api/charlie/portefeuille';
+  assert.equal((await x.ask(p,{headers:{authorization:prefix}})).status,401);
+  assert.equal(x.portfolioLectures(),0);
+  const a=await x.begin();
+  const r=await x.ask(x.callback(a.p),{headers:{cookie:a.tx}});
+  const headers={cookie:r.headers['set-cookie'].find(c=>cap.test(c)).split(';')[0]};
+  assert.equal((await x.ask(p+'?lot=autre',{headers})).status,404);
+  assert.equal((await x.ask(p,{headers,method:'POST'})).status,405);
+  assert.equal((await x.ask(p,{headers:{...headers,'sec-fetch-site':'same-site'}})).status,401);
+  assert.equal(x.portfolioLectures(),0);
+  const pR=await x.ask(p,{headers});
+  assert.equal(pR.status,200);assert.equal(pR.headers['cache-control'],'private, no-store');assert.equal(x.portfolioLectures(),1);
 });

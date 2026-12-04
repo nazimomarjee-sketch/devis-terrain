@@ -1,5 +1,5 @@
 {
-  "id": "0772d583d9feca88f136f6377d5c8c0554944efb01cf924ed8efa062e2bd7045",
+  "id": "c03f3e2f11bb919f28266a84c55660e2f75bdb01db7ba8e802bbac217f0c471a",
   "assets": [
     {
       "path": "accueil-v23.css",
@@ -99,11 +99,11 @@
     },
     {
       "path": "charlie-dialogue-ui-v51.js",
-      "sha256": "7a07c78b376188143a3abf8254004583d9804f0442e9b8f32c8390df578f114c"
+      "sha256": "615448944653ff69a0020410e4cd1216c9d9397bf92281ebd32b5c47db11d034"
     },
     {
       "path": "charlie-dialogue-v51.js",
-      "sha256": "805ddb29ed5e0f6c3e90843580e1de56fc0e65fd89347f615460fffe318192f0"
+      "sha256": "85efa2c6dbc605ec83b1223cff07d2dbc3b2f264d1648d500c4b6bab1f66d25e"
     },
     {
       "path": "charlie-laurent-v50.js",
@@ -114,8 +114,12 @@
       "sha256": "69afb21f9703892d7cda85758208e873f13d48229bdf7aa3aaf01f6a380a1bce"
     },
     {
+      "path": "charlie-portefeuille-v51.js",
+      "sha256": "679b0c7560cd4655b0ba58d82fde9fa3e7d357ff42780a8f62fa6717a334bf5e"
+    },
+    {
       "path": "charlie-prive-v51.js",
-      "sha256": "80743cc977f046f75928d73a7688a7b6e530d441ca1d174c365603672c4c7922"
+      "sha256": "52c1066238e2a622fcad685b702f61ba1f362931a24f625db58eb5278f3727ee"
     },
     {
       "path": "charlie-tournee-v50.css",
@@ -123,7 +127,7 @@
     },
     {
       "path": "charlie-tournee-v50.js",
-      "sha256": "536bb2cacf064d49acf0f031e94714ffe593ec33b5d6c1f5f869d41593382a9d"
+      "sha256": "4d64ed7737762f1d17c9df311532ee128feb65029308fe72efcbc0fbab95e66e"
     },
     {
       "path": "cockpit-v48.js",
@@ -199,7 +203,7 @@
     },
     {
       "path": "index.html",
-      "sha256": "a2f8d970529d2bee5d3e2df71bf978405622c400af19cc2f02482614060db8b7"
+      "sha256": "36c01fe8b0123caf8061e291ed552d408f063c90c865b6bf7709d675caf57edf"
     },
     {
       "path": "logo-96.png",
@@ -243,7 +247,7 @@
     },
     {
       "path": "pwa-client.js",
-      "sha256": "489c796f2264345a2089bc04ea1da7ba5b9ebc873c4f04cd2ba7a80b99b5d3a8"
+      "sha256": "7cc7ef407bf2f222b84de410407c44dca7c15d4a7a5a615b3bec8b7083ed892e"
     },
     {
       "path": "rappels-produits-v24.js",

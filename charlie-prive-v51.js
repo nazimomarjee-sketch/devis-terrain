@@ -6,15 +6,17 @@
     const options={cache:'no-store',credentials:'same-origin',mode:'same-origin',redirect:'error'};
     let generation=0, controller=new AbortController(), limite=0, minuteur, configure=false, attend=false, sortieEnCours=false;
     const texte=h('p',{class:'mut',role:'status'},'Vérifie la connexion propriétaire pour consulter Airtable.');
+    const portefeuille=h('div',{class:'charlie-prive-portefeuille','aria-live':'polite'});
     const feuille=h('div',{class:'charlie-prive-feuille','aria-live':'polite'});
     const date=h('input',{type:'date','aria-label':'Date de la feuille de Laurent',value:aujourdhui()});
     const connexion=h('a',{href:LOGIN,class:'btn charlie-dialogue-b',hidden:true},'Se connecter à Airtable');
     const actualiser=h('button',{type:'button',class:'btn sec charlie-dialogue-b',onclick:()=>verifier()},'Vérifier la connexion');
     const deconnexion=h('button',{type:'button',class:'btn sec charlie-dialogue-b',onclick:sortir,hidden:true},'Se déconnecter');
     const consulter=h('button',{type:'button',class:'btn sec charlie-dialogue-b',onclick:lireFeuille},'Lire la feuille de Laurent');
-    const outils=h('div',{class:'charlie-dialogue-actions',hidden:true},date,consulter);
+    const voirPortefeuille=h('button',{type:'button',class:'btn sec charlie-dialogue-b',onclick:lirePortefeuille},'Lire le CA du portefeuille');
+    const outils=h('div',{class:'charlie-dialogue-actions',hidden:true},voirPortefeuille,date,consulter);
     const zone=h('details',{class:'carte charlie-prive'},h('summary',{},'Connexion propriétaire et feuille de Laurent'),
-      texte,h('div',{class:'charlie-dialogue-actions'},connexion,actualiser,deconnexion),outils,feuille);
+      texte,h('div',{class:'charlie-dialogue-actions'},connexion,actualiser,deconnexion),outils,portefeuille,feuille);
     zone.addEventListener('toggle',()=>{if(zone.open&&actif()&&!attend&&!permis())verifier();});
     function permis() {return !sortieEnCours&&actif()&&navigator.onLine&&limite>Date.now();}
     function afficher(msg) {
@@ -30,7 +32,7 @@
       ++generation;
       controller.abort();controller=new AbortController();
       clearTimeout(minuteur);limite=0;attend=false;
-      feuille.replaceChildren();
+      feuille.replaceChildren();portefeuille.replaceChildren();
       effacerDialogue();afficher(msg);
     }
     async function verifier(signal) {
@@ -69,6 +71,17 @@
       const rep=await travail(annulation);
       if(!rep&&g===generation&&!annulation.aborted){couper('Lecture Airtable interrompue ; les données privées sont masquées.');return null;}
       return g===generation&&!annulation.aborted&&permis()?rep:null;
+    }
+    async function lirePortefeuille() {
+      if(voirPortefeuille.disabled||!racine.CharliePortefeuille)return;
+      portefeuille.replaceChildren();voirPortefeuille.disabled=true;
+      try{
+        const r=await lancer(signal=>racine.CharliePortefeuille.lire(fetch,signal));
+        if(!r||!permis())return;
+        portefeuille.append(h('h3',{},'Portefeuille ODICOLOR'),
+          ...racine.CharliePortefeuille.afficher(r).map(l=>h('p',{},l)),
+          h('small',{class:'mut'},racine.CharliePortefeuille.SOURCE));
+      }finally{voirPortefeuille.disabled=false;}
     }
     async function lireFeuille() {
       if(consulter.disabled)return;

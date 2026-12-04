@@ -220,6 +220,11 @@
         if(b&&!signal.aborted)marquer();
         return b;
       },
+      lirePortefeuille:async(signal,marquer)=>{
+        const b=await donneesPrivees?.lancer(s=>CharliePortefeuille.lire(fetch,s),signal);
+        if(b&&!signal.aborted)marquer();
+        return b;
+      },
       lireLocal:async () => {
         const [clients, tournee, tournees, factures] = await Promise.all([getAll('clients'), chargerEtat(), lireTournees(), lireMeta('caFacture', null)]);
         return { auj:jourLocal(new Date()), clients, tournee, tournees,

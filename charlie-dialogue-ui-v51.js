@@ -1,12 +1,12 @@
 'use strict';
 (function (racine) {
-  function panneau({ h, lireLocal, actif, avantAudio = () => {}, voix = racine.CharlieDialogue.voixLocale(), lireAirtable }) {
+  function panneau({ h, lireLocal, actif, avantAudio = () => {}, voix = racine.CharlieDialogue.voixLocale(), lireAirtable, lirePortefeuille }) {
     const D = racine.CharlieDialogue;
     let ouvert = false, chargement = false, qualification = null, verification = false, ecoute = false, lecture = false;
     let derniere = '', controle = null, dialogue = creer(), lignes = [], generationAudio = 0, dialoguePrive = false;
     function creer() {
-      return D.creer({lireLocal, briefing: signal => lireAirtable ?
-        lireAirtable(signal, () => { dialoguePrive=true; }) : Promise.resolve(null)});
+      const prive=(fn,signal)=>fn?fn(signal,()=>{dialoguePrive=true;}):Promise.resolve(null);
+      return D.creer({lireLocal,briefing:signal=>prive(lireAirtable,signal),portefeuille:signal=>prive(lirePortefeuille,signal)});
     }
     function purgerPrive() { if(dialoguePrive)fermer(false); }
 
@@ -25,7 +25,7 @@
       h('label', { for:'charlie-question' }, 'Ta question'), champ, envoyer);
     const contenu = h('section', { id:'charlie-dialogue-contenu', class:'carte charlie-dialogue-carte', 'aria-label':'Parler à CHARLIE', hidden:true },
       h('h2', {}, 'Parler à CHARLIE'),
-      h('p', { class:'mut' }, 'Lecture seule. La conversation et l’audio restent sur cet écran. Seul le briefing demandé est lu en ligne, sans envoyer ta question.'),
+      h('p', { class:'mut' }, 'Lecture seule. La conversation et l’audio restent sur cet écran. Les relevés demandés sont lus en ligne, sans envoyer ta question.'),
       fil, formulaire, barre, statut, h('div', { class:'charlie-dialogue-actions' }, vider, fermerBouton));
     const entree = bouton('Parler à CHARLIE', ouvrir, 'gros');
     entree.setAttribute('aria-controls', contenu.id);

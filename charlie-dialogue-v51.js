@@ -14,7 +14,7 @@
   const elts = v => Array.isArray(v) ? v : [];
   const hms = v => typeof v === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(v) ? v : '';
   const id = v => /^\d+$/.test(String(v)) && Number.isSafeInteger(Number(v)) && Number(v) > 0 ? Number(v) : null;
-  const aide = 'Je peux lire ta tournée, les adresses et visites de tes garages, tes relances, ton chiffre facturé et le briefing Airtable. Exemple : « Quel est mon prochain garage ? »';
+  const aide = 'Je peux lire ta tournée, les adresses et visites de tes garages, tes relances, ton chiffre facturé, le portefeuille et le briefing Airtable. Exemple : « Quel est mon prochain garage ? »';
   function lireJour(question, n, auj) {
     const m = question.match(/\b(\d{4}-\d{2}-\d{2})\b|\b(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?\b/);
     if (m) {
@@ -83,7 +83,9 @@
       return { source:'Airtable', luA:b.luA, opportunites, importe:b.finances && typeof b.finances.importe === 'boolean' ? b.finances.importe : null };
     } catch (_) { return null; }
   }
-  function creer({ lireLocal, briefing = () => Promise.resolve(null) }) {
+  const portefeuilleAPI = typeof module==='object'&&module.exports ?
+    require('./charlie-portefeuille-v51.js') : racine.CharliePortefeuille;
+  function creer({ lireLocal, briefing = () => Promise.resolve(null), portefeuille = () => Promise.resolve(null) }) {
     let garageCourant = null, jourCourant = null, intention = null;
     async function demander(question, signal) {
       const q = clean(question, 500), n = norm(q).replace(/^(?:dis )?charlie(?: |$)/, '');
@@ -91,6 +93,18 @@
       if (/\b(envoie|envoyer|annule|annuler|efface|effacer|supprime|supprimer|modifie|modifier|enregistre|enregistrer|declenche|appelle|commande le|passe commande|valide|valider)\b/.test(n))
         return reponse('Je ne fais que consulter dans cette conversation. Pour enregistrer une visite ou modifier la tournée, utilise les boutons de la tournée.');
       if (signal && signal.aborted) return null;
+      const motsPortefeuille=/\bportefeuille\b/.test(n);
+      const suiviPortefeuille=intention==='portefeuille'&&/^(?:et )?(?:(?:pour|en|sur) )?(?:(?:le|mon) )?(?:mois de )?(?:decembre|20\d{2})(?: |$)/.test(n);
+      if (motsPortefeuille||suiviPortefeuille) {
+        intention='portefeuille';
+        const p=await portefeuille(signal);
+        if(signal?.aborted)return null;
+        if(!p||!portefeuilleAPI)return reponse('Je ne peux pas lire le relevé du portefeuille en ce moment. Je ne le remplace pas par les factures de ce téléphone.');
+        const periodes=n.match(/\b20\d{2}\b/g)||[];
+        const unique=periodes.length===1&&!/\b(?:depuis|a aujourd hui|jusqu)\b/.test(n)?Number(periodes[0]):null;
+        const options={decembreSeul:/\bdecembre\b/.test(n),anneeDemandee:unique};
+        return reponse(portefeuilleAPI.afficher(p,options).join('\n'),portefeuilleAPI.SOURCE);
+      }
       const demandeBriefing = /\b(airtable|briefing|opportunites?|offres a preparer)\b/.test(n) ||
         (intention === 'briefing' && /^(?:et )?(?:les )?(?:offres?|relances?|actions?)(?: |$)/.test(n));
       if (demandeBriefing) {

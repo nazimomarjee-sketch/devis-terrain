@@ -7,6 +7,7 @@
 const http = require('node:http'), fs = require('node:fs'), path = require('node:path'), crypto = require('node:crypto');
 const { isIP } = require('node:net');
 const { creerClient, creerPlanning, creerBriefing } = require('./tournee-airtable.cjs');
+const { CHEMIN:CHEMIN_PORTEFEUILLE, creerPortefeuille } = require('./portefeuille-airtable.cjs');
 const { creerProprietaire, LOGIN, CALLBACK, LOGOUT, STATUT } = require('./proprietaire-airtable.cjs');
 const RACINE = path.resolve(__dirname, '..');
 const release = JSON.parse(fs.readFileSync(path.join(RACINE, 'pwa-release.json'), 'utf8'));
@@ -21,7 +22,7 @@ const PUBLICS = new Set(['manifest.webmanifest', 'icon-192.png', 'icon-512.png',
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json', '.json': 'application/json', '.svg': 'image/svg+xml' };
 const egal = (a, b) => { const x = crypto.createHash('sha256').update(String(a)).digest(), y = crypto.createHash('sha256').update(String(b)).digest(); return crypto.timingSafeEqual(x, y); };
 
-function creer({ user, pass, mode = 'demo-prive', journal = () => {}, planning, briefing, oauthProprietaire, proxyRailway = false }) {
+function creer({ user, pass, mode = 'demo-prive', journal = () => {}, planning, briefing, portefeuille, oauthProprietaire, proxyRailway = false }) {
   if (!['demo-prive', 'terrain-prive'].includes(mode)) throw new Error('Mode de service inconnu.');
   if (!user || !pass || String(pass).length < 12) throw new Error('DEMO_USER et DEMO_PASS (12 caractères minimum) sont obligatoires : démarrage refusé.');
   const proprietaire = mode === 'terrain-prive' ? creerProprietaire({...oauthProprietaire, proxyRailway}) : null;
@@ -64,7 +65,8 @@ function creer({ user, pass, mode = 'demo-prive', journal = () => {}, planning, 
     if (chemin === '/bureau') { res.writeHead(302, enTetes('text/plain', {Location:'/bureau/'})); return res.end(); }
     const estProprietaire = proprietaire?.proprietaire(req) === true;
     const apiTerrain = mode === 'terrain-prive' && chemin.startsWith('/api/');
-    if (apiTerrain && proprietaire && (!estProprietaire || req.headers['sec-fetch-site'] === 'cross-site')) {
+    if (apiTerrain && proprietaire && (!estProprietaire || req.headers['sec-fetch-site'] === 'cross-site' ||
+        (chemin===CHEMIN_PORTEFEUILLE&&req.headers['sec-fetch-site']==='same-site'))) {
       res.writeHead(401,enTetes('application/json; charset=utf-8',{'Cache-Control':'private, no-store',Vary:'Cookie'}));
       return res.end(req.method === 'HEAD' ? undefined : JSON.stringify({ erreur:'Connexion propriétaire requise.', connexion:LOGIN }));
     }
@@ -78,10 +80,17 @@ function creer({ user, pass, mode = 'demo-prive', journal = () => {}, planning, 
       const headers = enTetes('application/json; charset=utf-8', { 'Cache-Control': 'private, no-store', Vary: 'Cookie, Authorization' });
       const m = /^\/api\/tournee\/laurent\/(\d{4}-\d{2}-\d{2})$/.exec(chemin);
       const cheminBriefing = chemin === '/api/charlie/briefing';
-      if (!m && !cheminBriefing) { res.writeHead(404, headers); return res.end(); }
+      const cheminPortefeuille = chemin === CHEMIN_PORTEFEUILLE && req.url === CHEMIN_PORTEFEUILLE;
+      if (!m && !cheminBriefing && !cheminPortefeuille) { res.writeHead(404, headers); return res.end(); }
       if (req.method !== 'GET') { res.writeHead(405, { ...headers, Allow: 'GET' }); return res.end(); }
       let resultat;
-      try { if (estProprietaire) resultat = cheminBriefing ? await briefing?.() : await planning?.(m[1]); } catch (_) { /* aucun détail en réponse */ }
+      try {
+        if (estProprietaire) resultat = cheminPortefeuille ? await portefeuille?.() :
+          cheminBriefing ? await briefing?.() : await planning?.(m[1]);
+      } catch (_) { /* aucun détail en réponse */ }
+      if(cheminPortefeuille && !proprietaire?.proprietaire(req)){
+        res.writeHead(401,headers);return res.end(JSON.stringify({erreur:'Connexion propriétaire requise.'}));
+      }
       res.writeHead(resultat?.statut || 503, headers);
       return res.end(JSON.stringify(resultat?.corps || { erreur: 'Accès aux données Airtable indisponible.' }));
     }
@@ -108,6 +117,10 @@ if (require.main === module) {
       },
       planning: creerPlanning({ table: process.env.ODICOLOR_AIRTABLE_TOURNEES, client }),
       briefing: creerBriefing({ client, opportunitesId: process.env.ODICOLOR_AIRTABLE_OPPORTUNITES, importsId: process.env.ODICOLOR_AIRTABLE_IMPORTS_EBP }),
+      portefeuille:creerPortefeuille({client,table:process.env.ODICOLOR_AIRTABLE_IMPORTS_EBP,
+        lot:process.env.ODICOLOR_AIRTABLE_PORTEFEUILLE_LOT,depuis:process.env.ODICOLOR_PORTEFEUILLE_DEPUIS,
+        anneeFichier:process.env.ODICOLOR_PORTEFEUILLE_ANNEE_FICHIER,
+        decembre:process.env.ODICOLOR_AIRTABLE_PORTEFEUILLE_DECEMBRE_ACTIF==='oui'}),
     });
   } catch (e) { console.error(e.message); process.exit(1); }
   s.listen(port, '0.0.0.0', () => console.log((process.env.ODICOLOR_MODE === 'terrain-prive' ? 'Espace de travail ODICOLOR prêt sur le port ' : 'Démonstration privée ODICOLOR prête sur le port ') + port + ' · version ' + release.id.slice(0, 12)));
