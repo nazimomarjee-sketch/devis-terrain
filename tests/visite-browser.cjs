@@ -57,9 +57,25 @@ test('depuis la tournée : le garage est marqué traité et « Garage suivant »
 });
 test('hors ligne : la visite s’enregistre et survit au rechargement',async()=>{
   const {context,page,errs}=await ouvrir();
-  await page.goto(origin+'/#/visite/1');await page.getByRole('button',{name:/^Vu/}).click();await page.getByRole('button',{name:/Parle du prix/}).click();await page.getByRole('button',{name:'Programmer une relance'}).click();
-  await page.locator('#titre',{hasText:'Visite enregistrée'}).waitFor();await page.reload();
-  const c=await page.evaluate(()=>get('clients',1));assert.equal(c.visites.length,1);assert.equal(c.infosTerrain[0].type,'prix');assert.deepEqual(errs,[]);await context.close();
+  try {
+    // Le premier écran n’est pas encore contrôlé : attendre le cache complet, puis le rouvrir.
+    await page.waitForFunction(()=>navigator.serviceWorker.getRegistration().then(r=>r?.active?.state==='activated'));
+    await page.reload();
+    await page.waitForFunction(()=>navigator.serviceWorker.controller?.state==='activated');
+    await page.getByRole('button',{name:'Télécharger une sauvegarde chiffrée',exact:true}).waitFor();
+    await context.setOffline(true);
+    await page.waitForFunction(()=>!navigator.onLine);
+    await page.goto(origin+'/#/visite/1');await page.getByRole('button',{name:/^Vu/}).click();await page.getByRole('button',{name:/Parle du prix/}).click();await page.getByRole('button',{name:'Programmer une relance'}).click();
+    await page.locator('#titre',{hasText:'Visite enregistrée'}).waitFor();
+    await page.reload();
+    // L'événement load n'attend pas l'ouverture d'IndexedDB ; l'écran de visite, lui, la prouve.
+    await page.getByRole('button',{name:/^Vu/}).waitFor();
+    assert.equal(await page.evaluate(()=>navigator.onLine),false,'le rechargement est resté hors ligne');
+    const c=await page.evaluate(()=>get('clients',1));
+    assert.equal(c.visites.length,1);assert.equal(c.visites[0].res,'vu');
+    assert.equal(c.infosTerrain[0].type,'prix');assert.equal(c.infosTerrain[0].suite,'rappel');assert.match(c.rappel,/^\d{4}-\d\d-\d\d$/);
+    assert.deepEqual(errs,[]);
+  } finally {await context.close();}
 });
 test('tournée proposée depuis le cockpit : garages proches et prioritaires, cochés, validés → tournée du jour ; sans position : jamais proposé',async()=>{
   const {context,page,errs}=await ouvrir();
