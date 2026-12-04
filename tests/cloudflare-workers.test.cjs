@@ -46,7 +46,8 @@ async function fixture({rediriger}={}){
   }});
   const ASSETS={fetch:async r=>{
     assert.equal(r.headers.has('Cf-Access-Jwt-Assertion'),false);
-    assets.push(new URL(r.url).pathname);return new Response('asset');
+    const chemin=new URL(r.url).pathname;
+    assets.push(chemin);return new Response(chemin==='/index.html'?fs.readFileSync(path.join(root,'index.html'),'utf8'):'asset');
   }};
   const owner=await signer();
   const requete=(p,{jwt=owner,headers={},method='GET',host=origin,vars={}}={})=>worker.fetch(new Request(host+p,{method,headers:{
@@ -82,7 +83,7 @@ test('JWT propriétaire seulement : signature, alg, temps, type, issuer, AUD uni
 test('navigation et statut propriétaire, les trois seules lectures Airtable sont minimisées et jamais mises en cache',async()=>{
   const f=await fixture();
   const index=await f.requete('/');assert.equal(index.status,200);assert.deepEqual(f.assets,['/index.html']);
-  const login=await f.requete('/bureau/connexion');assert.equal(login.status,303);assert.equal(login.headers.get('Location'),'/#/charlie');
+  const login=await f.requete('/bureau/connexion');assert.equal(login.status,303);assert.equal(login.headers.get('Location'),'/bureau/terrain/#/clients');
   const session=await f.requete('/auth/airtable/session');assert.deepEqual(await session.json(),{disponible:true,active:true,fournisseur:'cloudflare',secondesRestantes:120});
   for(const [p,champ] of [[c,'totalCentimes'],[t,'garages'],[b,'opportunites']]){
     const r=await f.requete(p);assert.equal(r.status,200);assert.equal(r.headers.get('cache-control'),'private, no-store');
@@ -333,4 +334,20 @@ test('tarif de vente : lecture propriétaire seule, sans Airtable, projection ex
   const r=await f.requete(route,conf(base));assert.equal(r.status,200);assert.equal(r.headers.get('Cache-Control'),'private, no-store');
   assert.deepEqual(await r.json(),base);
   assert.equal(f.appels.some(u=>u.origin==='https://api.airtable.com'),false);
+});
+
+test('entrée privée en ligne : mêmes emplacements de stockage, html et ressources sans ancien cache',async()=>{
+  const f=await fixture(), site='/bureau/terrain/';
+  for(const p of [site,site+'app.js'])assert.equal((await f.requete(p,{jwt:null})).status,401);
+  assert.deepEqual(f.assets,[]);
+  const r=await f.requete(site);
+  assert.equal(r.status,200);assert.equal(r.headers.get('Cache-Control'),'private, no-store');
+  const html=await r.text();
+  assert.match(html,/Version en ligne/);assert.doesNotMatch(html,/odicolor=|rel="manifest"/);
+  const a=html.match(/src="(\/bureau\/terrain\/app\.js\?v=[a-f0-9]{64})" integrity="sha256-/)[1];
+  assert.equal((await f.requete(a)).status,200);
+  assert.deepEqual(f.assets,['/index.html','/app.js']);
+  for(const p of [site+'app.js',site+'lien-secret.js',site+'app.js?v=000',site+'api/comptes-airtable',site+'?odicolor=old'])
+    assert.equal((await f.requete(p)).status,404);
+  assert.equal((await f.requete(site,{method:'HEAD'})).status,200);
 });

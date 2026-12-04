@@ -1,0 +1,73 @@
+'use strict';
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path');
+const http=require('node:http'),{execFileSync}=require('node:child_process');
+const root=path.resolve(__dirname,'..');
+const {chromium,devices}=require('playwright');
+const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css',
+  '.json':'application/json','.webmanifest':'application/manifest+json','.png':'image/png','.woff2':'font/woff2'};
+const photo=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jVH0AAAAASUVORK5CYII=','base64');
+test('un ancien cache reste actif, mais la nouvelle entrée ouvre vrais menus et mêmes données sans effacement',async()=>{
+  const {selectionEnLigne:choisir,htmlEnLigne}=await import('../workers/terrain-en-ligne.mjs');
+  const old=await fs.mkdtemp(path.join(os.tmpdir(),'odicolor-ancien-controle-'));
+  const origin='127.0.0.1';
+  const id='recAAAAAAAAAAAAAA',att='attBBBBBBBBBBBBBB',nom='Garage fictif réseau',apis=[];
+  let versionServeur=old;
+  const srv=http.createServer(async(req,res)=>{
+    const u=new URL(req.url,'http://'+origin), rp=u.pathname;
+    const send=(b,type='application/json',status=200)=>{res.writeHead(status,{'Content-Type':type,'Cache-Control':'no-store'});res.end(typeof b==='object'&&!Buffer.isBuffer(b)?JSON.stringify(b):b)};
+    if(rp.startsWith('/api/')||rp.startsWith('/auth/')){
+      apis.push(rp);
+      if(rp==='/auth/airtable/session')return send({disponible:true,active:true,secondesRestantes:120,fournisseur:'cloudflare'});
+      if(rp==='/api/comptes-airtable')return send({fiches:[{id,nom,ville:'Ville fictive',statut:'Prospect'}],suite:null});
+      if(rp==='/api/comptes-airtable/'+id)return send({id,nom,ville:'Ville fictive',total:1,photos:[{id:att}]});
+      if(rp==='/api/fiches-airtable/'+id+'/photo/'+att)return send(photo,'image/png');
+      return send({erreur:'Fixture'},'application/json',404);
+    }
+    const sel=choisir(rp,u.search);
+    if(sel?.refuse)return send('inconnu','text/plain',404);
+    const file=sel?.cible??(rp==='/'?'/index.html':rp);
+    if(!/^\/[A-Za-z0-9._/-]+$/.test(file)||file.includes('..'))return send('inconnu','text/plain',404);
+    try {
+      const b=await fs.readFile(path.join(sel?root:versionServeur,file));
+      send(sel?.page?htmlEnLigne(b.toString('utf8')):b,mime[path.extname(file)]||'application/octet-stream');
+    }catch{send('inconnu','text/plain',404);}
+  });
+  let browser;
+  try {
+    execFileSync('git',['archive','5728159057cb0b35df6423ee02ec26a225b9a379','-o',path.join(old,'old.tar')],{cwd:root});
+    execFileSync('tar',['xf',path.join(old,'old.tar'),'-C',old]);
+    await new Promise(r=>srv.listen(0,origin,r));const web='http://'+origin+':'+srv.address().port;
+    browser=await chromium.launch({executablePath:process.env.CHROMIUM || undefined,args:['--no-sandbox']});
+    const ctx=await browser.newContext({...devices['Galaxy S9+'],locale:'fr-FR'});ctx.setDefaultTimeout(7500);
+    const stale=await ctx.newPage();await stale.goto(web+'/#/charlie');
+    await stale.waitForFunction(()=>window.ODICOLOR_PWA?.release);
+    const oldRelease=await stale.evaluate(()=>window.ODICOLOR_PWA.release);
+    await stale.evaluate(()=>navigator.serviceWorker.ready.then(()=>true));await stale.reload();
+    await stale.waitForFunction(()=>navigator.serviceWorker.controller!==null&&typeof put==='function'&&Boolean(DB.db));
+    await stale.evaluate(()=>put('meta',{intact:true},'debug-stockage-synthetique'));
+    versionServeur=root;
+    const page=await ctx.newPage();
+    await page.goto(web+'/bureau/terrain/#/clients');
+    assert.equal(await stale.evaluate(()=>window.ODICOLOR_PWA.release),oldRelease);
+    await page.getByText('Version en ligne',{exact:true}).waitFor();
+    assert.equal(await page.evaluate(()=>!!navigator.serviceWorker.controller),true);
+    assert.notEqual(await page.evaluate(()=>window.ODICOLOR_PWA.release),oldRelease);
+    assert.equal(await page.evaluate(()=>window.ODICOLOR_PWA.terrainEnLigne),true);
+    await page.getByRole('button',{name:/Garage fictif réseau/}).click();
+    await page.getByRole('heading',{name:nom,exact:true}).waitFor();
+    const couverture=page.getByRole('img',{name:'Photo terrain 1',exact:true});
+    await couverture.waitFor();await couverture.evaluate(i=>i.decode());
+    assert.deepEqual(await page.evaluate(()=>get('meta','debug-stockage-synthetique')),{intact:true});
+    await page.getByRole('link',{name:'Catalogue',exact:true}).click();
+    await page.getByRole('link',{name:/Catalogues fournisseurs/}).click();
+    await page.getByRole('link',{name:/catalogue officiel 2026\/27/}).waitFor();
+    await page.goto(web+'/bureau/terrain/#/charlie');
+    await page.getByRole('button',{name:'Parler à CHARLIE',exact:true}).click();
+    await page.getByRole('textbox',{name:'Ta question',exact:true}).waitFor();
+    assert.equal(await page.getByRole('button',{name:'Vérifier le micro local',exact:true}).isVisible(),false);
+    assert.ok(apis.includes('/api/comptes-airtable'));
+    assert.equal(stale.isClosed(),false);
+  } finally {await browser?.close(); await new Promise(r=>srv.close(r)); await fs.rm(old,{force:true,recursive:true});}
+});

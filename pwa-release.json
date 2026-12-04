@@ -1,5 +1,5 @@
 {
-  "id": "ad7412bbe52b50f9ca1af9704a4cc912c4009cdb92791e7fa707a5baeb370cdd",
+  "id": "6a2941739620887c7d2881dde9e428a9d6461e32f920f098c24a6c4bfaf9a8b2",
   "assets": [
     {
       "path": "accueil-v23.css",
@@ -211,7 +211,7 @@
     },
     {
       "path": "index.html",
-      "sha256": "bfb7d690fcc83cf982efa327adef0048e3ee14fb1b3f36555d8791badee8166c"
+      "sha256": "eae2a329c7b6a2ee31103811f96a8c6ddceeed59d8d3f195e70b740b2220300b"
     },
     {
       "path": "logo-96.png",
@@ -259,7 +259,7 @@
     },
     {
       "path": "pwa-client.js",
-      "sha256": "4ad322d5efe8a2d590b23c6091ff338072841009e75e14fddba85a19f8764cf0"
+      "sha256": "f5c964a3c64bd2a8e7eacdafae43fd340dfaecb56235a746bacf70aa95d171f1"
     },
     {
       "path": "rappels-produits-v24.js",

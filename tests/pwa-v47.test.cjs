@@ -23,7 +23,7 @@ test('le client observe une installation déjà engagée ; la reprise vérifie s
   const fenetre=new EventTarget(),annonces=[];
   fenetre.addEventListener('odicolor-update-ready',e=>annonces.push(e.detail.version));
   const navigator={onLine:true,serviceWorker:{register:async()=>reg}};
-  const sandbox={navigator,document:doc,window:{},setTimeout,clearTimeout,MessageChannel,CustomEvent,Event,
+  const sandbox={navigator,document:doc,location:{pathname:'/'},window:{},setTimeout,clearTimeout,MessageChannel,CustomEvent,Event,
     Date:{now:()=>maintenant},addEventListener:fenetre.addEventListener.bind(fenetre),dispatchEvent:fenetre.dispatchEvent.bind(fenetre)};
   const finir=()=>new Promise(r=>setImmediate(r));
   vm.runInNewContext(read('pwa-client.js'),sandbox);

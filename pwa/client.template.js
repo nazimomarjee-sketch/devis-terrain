@@ -2,6 +2,7 @@
 /* Généré par scripts/build-pwa.cjs : une page utilise des ressources immuables. */
 (() => {
   const release=__ODICOLOR_RELEASE__,assets=__ODICOLOR_ASSETS__;
+  const terrainEnLigne=location.pathname==='/bureau/terrain/';
   const failed=[];
   addEventListener('error',event=>{
     const target=event.target;
@@ -15,9 +16,10 @@
   });
   // Le gestionnaire de démarrage attend cette promesse avant toute migration.
   ready.catch(()=>{});
-  const asset=name=>{if(!assets[name])throw new Error('Ressource de cette version absente : '+name);return assets[name];};
-  window.ODICOLOR_PWA={release,ready,asset,voixFR:__ODICOLOR_VOIX_FR__,integrity:name=>'sha256-'+btoa(String.fromCharCode(...new URL(asset(name),location.href).searchParams.get('odicolor').match(/../g).map(h=>parseInt(h,16))))};
-  if('serviceWorker' in navigator)ready.then(async()=>{
+  const assetNormal=name=>{if(!assets[name])throw new Error('Ressource de cette version absente : '+name);return assets[name];};
+  const asset=name=>terrainEnLigne?'/bureau/terrain/'+assetNormal(name).replace('?odicolor=','?v='):assetNormal(name);
+  window.ODICOLOR_PWA={release,ready,asset,terrainEnLigne,voixFR:__ODICOLOR_VOIX_FR__,integrity:name=>'sha256-'+btoa(String.fromCharCode(...new URL(assetNormal(name),location.href).searchParams.get('odicolor').match(/../g).map(h=>parseInt(h,16))))};
+  if(!terrainEnLigne && 'serviceWorker' in navigator)ready.then(async()=>{
     const reg=await navigator.serviceWorker.register('sw.js',{updateViaCache:'none'});
     const surveilles=new WeakSet(), annonces=new WeakSet();
     function attendre(){

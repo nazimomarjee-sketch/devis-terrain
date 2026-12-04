@@ -3,6 +3,7 @@ const ACTIFS_VOCAUX=new Set(Object.values(packVoix).map(e=>e.chemin));
 import planning from '../scripts/tournee-airtable.cjs';
 import portefeuille from '../scripts/portefeuille-airtable.cjs';
 import {CHEMIN_TARIF_CARSYSTEM,lireTarifCarsystem} from './carsystem-tarif.mjs';
+import {CHEMIN_TERRAIN,selectionEnLigne,htmlEnLigne} from './terrain-en-ligne.mjs';
 import {ajouterArretsVerifies} from './laurent-arrets.mjs';
 import {lireComptes,lirePhotos,routeComptes,routePhotos} from './photos-airtable.mjs';
 
@@ -102,7 +103,7 @@ export function construireWorker({transport=(...a)=>fetch(...a),maintenant=Date.
       if(!p)return echoue();
       if(req.method!=='GET'&&(req.method!=='HEAD'||api||session||path===LOGIN))
         return json({erreur:'Méthode non autorisée.'},405,{Allow:api||session||path===LOGIN?'GET':'GET, HEAD'});
-      if(path===LOGIN&&!url.search)return sansCache(null,303,{Location:'/#/charlie'});
+      if(path===LOGIN&&!url.search)return sansCache(null,303,{Location:CHEMIN_TERRAIN+'#/clients'});
       if(session&&!url.search)return json({disponible:true,active:true,fournisseur:'cloudflare',
         secondesRestantes:Math.max(0,Math.min(2700,p.exp-Math.floor(maintenant()/1000)))});
       if(api&&!url.search){
@@ -143,10 +144,14 @@ export function construireWorker({transport=(...a)=>fetch(...a),maintenant=Date.
       if(vocal && (!nomVocal || url.search || env.ODICOLOR_CF_VOIX_FR_ACTIF!=='oui'))return json({erreur:'Introuvable.'},404);
       if(api||path.startsWith('/auth/')||path===LOGIN||path.startsWith('/cdn-cgi/')||
           (!nomVocal && !/^\/[A-Za-z0-9._/-]*$/.test(path))||path.includes('//'))return json({erreur:'Introuvable.'},404);
+      const terrain=selectionEnLigne(path,url.search);
+      if(terrain?.refuse)return json({erreur:'Introuvable.'},404);
+      if(terrain?.redirection)return sansCache(null,308,{Location:terrain.redirection});
       if(path==='/bureau')return sansCache(null,308,{Location:'/bureau/'});
-      const cible=path==='/'?'/index.html':path==='/bureau/'?'/bureau/index.html':path;
+      const cible=terrain?.cible??(path==='/'?'/index.html':path==='/bureau/'?'/bureau/index.html':path);
       const asset=await env.ASSETS.fetch(new Request(c.origin+cible,{method:req.method}));
       if(asset.status!==200)return json({erreur:'Introuvable.'},404);
+      if(terrain?.page)return sansCache(req.method==='HEAD'?null:htmlEnLigne(await asset.text()),200,{'Content-Type':'text/html; charset=utf-8'});
       const headers=new Headers(asset.headers);
       for(const [k,v] of Object.entries(SECURITY))headers.set(k,v);
       if(vocal && /\.m?js$/.test(cible)){
