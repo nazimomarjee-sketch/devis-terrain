@@ -132,3 +132,37 @@ test('feuille Airtable en mémoire, effacée à la déconnexion et au passage ho
     assert.doesNotMatch(await page.locator('#app').innerText(),/CONFIDENTIEL/);
   } finally {await context.close();}
 });
+test('Access : fermer les données masque immédiatement le panneau sans déconnecter les autres applications',async()=>{
+  const context=await browser.newContext({httpCredentials:{username,password,origin:url},timezoneId:'Europe/Paris'});
+  try {
+    let verifications=0, sorties=0;
+    await context.route(url+'/auth/airtable/session',route=>{
+      verifications++;return route.fulfill({json:{disponible:true,active:true,secondesRestantes:120,fournisseur:'cloudflare'}});
+    });
+    await context.route(url+'/auth/airtable/logout',route=>{sorties++;return route.fulfill({status:204});});
+    await context.route(url+'/cdn-cgi/access/logout',route=>{sorties++;return route.fulfill({body:'Sortie Access simulée'});});
+    await context.route(url+'/api/tournee/laurent/'+date,route=>route.fulfill({json:{date,zone:'91',garages:['CONFIDENTIEL ACCESS - SYNTHÉTIQUE']}}));
+    const page=await context.newPage();await page.clock.setFixedTime(new Date(date+'T08:30:00+01:00'));
+    await page.goto(url+'/#/charlie');await page.locator('.charlie-grille').waitFor();
+    await page.getByText('Connexion propriétaire et feuille de Laurent',{exact:true}).click();
+    await page.getByRole('button',{name:'Lire la feuille de Laurent'}).click();
+    const prive=page.getByText('CONFIDENTIEL ACCESS - SYNTHÉTIQUE',{exact:true});await prive.waitFor();
+    await page.getByRole('button',{name:'Fermer les données privées'}).click();
+    await prive.waitFor({state:'detached'});
+    assert.equal(sorties,0);
+    const v=verifications;
+    await page.getByText('Connexion propriétaire et feuille de Laurent',{exact:true}).click();
+    await page.getByText('Connexion propriétaire et feuille de Laurent',{exact:true}).click();
+    assert.equal(verifications,v);
+    const confirmation=page.getByRole('link',{name:'Confirmer la déconnexion Cloudflare'});
+    assert.equal(await confirmation.count(),0);
+    await page.getByText('Fermer aussi ma session Cloudflare',{exact:true}).click();
+    await page.getByText(/Cela déconnecte aussi les autres applications/).waitFor();
+    assert.equal(await confirmation.getAttribute('href'),'/cdn-cgi/access/logout');
+    assert.equal(sorties,0);
+    await page.getByRole('button',{name:'Vérifier la connexion'}).click();
+    await page.getByRole('button',{name:'Lire la feuille de Laurent'}).click();
+    await prive.waitFor();assert.equal(sorties,0);
+    assert.doesNotMatch(JSON.stringify(await page.evaluate(()=>ODICOLOR_BACKUP.read(DB.db))),/CONFIDENTIEL ACCESS/);
+  } finally {await context.close();}
+});

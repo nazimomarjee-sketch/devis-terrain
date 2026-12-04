@@ -56,6 +56,8 @@ self.addEventListener('fetch',event=>{
   if(u.pathname.startsWith(new URL('api/',self.registration.scope).pathname))return;
   // Le callback d'authentification est une navigation réseau et ne doit jamais servir le shell.
   if(u.pathname.startsWith(new URL('auth/',self.registration.scope).pathname))return;
+  // La déconnexion explicite Cloudflare doit joindre la route native, jamais le shell.
+  if(u.pathname.startsWith(new URL('cdn-cgi/',self.registration.scope).pathname))return;
   // Le Bureau est servi en ligne séparément du shell téléphone.
   if(!u.searchParams.has('odicolor') && (u.pathname===new URL('bureau',self.registration.scope).pathname || u.pathname.startsWith(new URL('bureau/',self.registration.scope).pathname)))return;
   if(request.mode==='navigate'){

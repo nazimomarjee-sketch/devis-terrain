@@ -4,26 +4,32 @@
   function panneau({ h, actif, aujourdhui, effacerDialogue }) {
     const LOGIN='/bureau/connexion', SESSION='/auth/airtable/session', LOGOUT='/auth/airtable/logout';
     const options={cache:'no-store',credentials:'same-origin',mode:'same-origin',redirect:'error'};
+    let fournisseur='', verrouLocal=false;
     let generation=0, controller=new AbortController(), limite=0, minuteur, configure=false, attend=false, sortieEnCours=false;
     const texte=h('p',{class:'mut',role:'status'},'Vérifie la connexion propriétaire pour consulter Airtable.');
     const portefeuille=h('div',{class:'charlie-prive-portefeuille','aria-live':'polite'});
     const feuille=h('div',{class:'charlie-prive-feuille','aria-live':'polite'});
     const date=h('input',{type:'date','aria-label':'Date de la feuille de Laurent',value:aujourdhui()});
     const connexion=h('a',{href:LOGIN,class:'btn charlie-dialogue-b',hidden:true},'Se connecter à Airtable');
-    const actualiser=h('button',{type:'button',class:'btn sec charlie-dialogue-b',onclick:()=>verifier()},'Vérifier la connexion');
+    const actualiser=h('button',{type:'button',class:'btn sec charlie-dialogue-b',onclick:()=>{verrouLocal=false;confirmerSortie.hidden=true;return verifier();}},'Vérifier la connexion');
     const deconnexion=h('button',{type:'button',class:'btn sec charlie-dialogue-b',onclick:sortir,hidden:true},'Se déconnecter');
+    const confirmerSortie=h('details',{hidden:true},h('summary',{},'Fermer aussi ma session Cloudflare'),
+      h('p',{},'Cela déconnecte aussi les autres applications protégées par Cloudflare Access.'),
+      h('a',{href:'/cdn-cgi/access/logout',class:'btn charlie-dialogue-b'},'Confirmer la déconnexion Cloudflare'));
     const consulter=h('button',{type:'button',class:'btn sec charlie-dialogue-b',onclick:lireFeuille},'Lire la feuille de Laurent');
     const voirPortefeuille=h('button',{type:'button',class:'btn sec charlie-dialogue-b',onclick:lirePortefeuille},'Lire le CA du portefeuille');
     const outils=h('div',{class:'charlie-dialogue-actions',hidden:true},voirPortefeuille,date,consulter);
     const zone=h('details',{class:'carte charlie-prive'},h('summary',{},'Connexion propriétaire et feuille de Laurent'),
-      texte,h('div',{class:'charlie-dialogue-actions'},connexion,actualiser,deconnexion),outils,portefeuille,feuille);
+      texte,h('div',{class:'charlie-dialogue-actions'},connexion,actualiser,deconnexion),confirmerSortie,outils,portefeuille,feuille);
     zone.addEventListener('toggle',()=>{if(zone.open&&actif()&&!attend&&!permis())verifier();});
-    function permis() {return !sortieEnCours&&actif()&&navigator.onLine&&limite>Date.now();}
+    function permis() {return !sortieEnCours&&!verrouLocal&&actif()&&navigator.onLine&&limite>Date.now();}
     function afficher(msg) {
       const visible=permis();
       texte.textContent=msg || (visible ? 'Connexion propriétaire vérifiée. La feuille est en lecture seule et n’est pas enregistrée.' :
         configure ? 'Connexion propriétaire nécessaire.' : 'Connexion propriétaire non disponible.');
-      connexion.hidden=sortieEnCours||!configure||visible;
+      connexion.hidden=sortieEnCours||!navigator.onLine||visible||verrouLocal;
+      connexion.textContent=fournisseur==='airtable'?'Se connecter à Airtable':'Ouvrir la connexion propriétaire';
+      deconnexion.textContent=fournisseur==='cloudflare'?'Fermer les données privées':'Se déconnecter';
       deconnexion.hidden=!visible;
       outils.hidden=!visible;
       actualiser.disabled=attend||sortieEnCours;
@@ -36,7 +42,7 @@
       effacerDialogue();afficher(msg);
     }
     async function verifier(signal) {
-      if(sortieEnCours)return false;
+      if(sortieEnCours||verrouLocal)return false;
       if(!actif()||!navigator.onLine){couper('Hors connexion : les données privées ne sont pas affichées.');return false;}
       const g=generation, depart=Date.now();
       attend=true;afficher('Vérification de la connexion propriétaire…');
@@ -50,8 +56,9 @@
         const info=await r.json();
         if(g!==generation||!actif()||s.aborted)return false;
         configure=info.disponible===true;
+        fournisseur=info.fournisseur==='cloudflare'?'cloudflare':'airtable';
         if(!configure||info.active!==true||!Number.isInteger(info.secondesRestantes)||info.secondesRestantes<2||info.secondesRestantes>2700){
-          couper(configure?'Connecte-toi avec le compte Airtable du propriétaire.':'Connexion propriétaire non configurée.');return false;
+          couper(configure?'Connecte-toi avec le compte du propriétaire.':'Connexion propriétaire non configurée.');return false;
         }
         // Garder une marge pour le transport et l'arrondi du serveur.
         limite=Math.min(limite||Infinity,depart+(info.secondesRestantes-1)*1000);
@@ -102,6 +109,9 @@
     }
     async function sortir() {
       if(sortieEnCours)return;
+      if(fournisseur==='cloudflare'){
+        verrouLocal=true;couper('Données privées fermées sur cet écran.');confirmerSortie.open=false;confirmerSortie.hidden=false;return;
+      }
       sortieEnCours=true;couper('Déconnexion en cours…');
       try {
         const r=await fetch(LOGOUT,{...options,method:'POST',signal:AbortSignal.timeout(6000)});

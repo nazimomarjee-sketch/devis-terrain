@@ -1,5 +1,5 @@
 {
-  "id": "c03f3e2f11bb919f28266a84c55660e2f75bdb01db7ba8e802bbac217f0c471a",
+  "id": "3a31bee6d4e960bc09907e06b9da7655ea7601d4316ccb4f475056974aa31311",
   "assets": [
     {
       "path": "accueil-v23.css",
@@ -119,7 +119,7 @@
     },
     {
       "path": "charlie-prive-v51.js",
-      "sha256": "52c1066238e2a622fcad685b702f61ba1f362931a24f625db58eb5278f3727ee"
+      "sha256": "264d370de103851df2f366ca60ed2ef9d424b16241fe58e932861ec2b90ad06c"
     },
     {
       "path": "charlie-tournee-v50.css",
@@ -203,7 +203,7 @@
     },
     {
       "path": "index.html",
-      "sha256": "36c01fe8b0123caf8061e291ed552d408f063c90c865b6bf7709d675caf57edf"
+      "sha256": "c984e32cc9a942e403ef8518f34f445318ec6bca4f769e8362ff15832517c868"
     },
     {
       "path": "logo-96.png",
@@ -247,7 +247,7 @@
     },
     {
       "path": "pwa-client.js",
-      "sha256": "7cc7ef407bf2f222b84de410407c44dca7c15d4a7a5a615b3bec8b7083ed892e"
+      "sha256": "86f22931567ad3acb38ae51d49805e0165aa027e13cc9912653827ece4f4069f"
     },
     {
       "path": "rappels-produits-v24.js",
