@@ -365,12 +365,15 @@
     const a = h('a', { href: URL.createObjectURL(new Blob([JSON.stringify(o)], { type: 'application/json' })), download: 'charlie-tournee-' + etat.jour + '.json' }); document.body.appendChild(a); a.click(); a.remove(); toast('Fichier prêt : à ouvrir dans le cockpit Bureau.');
   }
 
-  // L'entrée de la tournée habituelle reste intacte ; lien ajouté après chaque rendu.
+  // Pendant une tournée, les prochains garages restent prioritaires sur le petit écran.
   const tourneeAvant = pageTournee;
   pageTournee = async function () {
     await tourneeAvant();
     if (location.hash === '#/tournee' && !app.querySelector('.charlie-entree')) {
-      app.prepend(h('a', { class: 'btn gros charlie-entree', href: '#/charlie' }, '🧭 Tournée optimisée CHARLIE'));
+      const lien = h('a', { class: 'btn gros charlie-entree', href: '#/charlie' }, '🧭 Tournée optimisée CHARLIE');
+      const garages = app.querySelector('.t-liste');
+      if (garages) garages.after(lien);
+      else app.prepend(lien);
     }
   };
   window.ODICOLOR_CHARLIE = { ouvrir: pageCharlie };

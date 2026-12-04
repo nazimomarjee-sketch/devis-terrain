@@ -1,5 +1,5 @@
 {
-  "id": "2de88b2a55008eb334f5e9b7d3498b9b45bb22d922cedb335f3f96556f3cb1f1",
+  "id": "0d8d60d61843b2ac9f2a592612134cbb17aaf0585e37fe33c0e47eae06a65d18",
   "assets": [
     {
       "path": "accueil-v23.css",
@@ -111,7 +111,7 @@
     },
     {
       "path": "charlie-tournee-v50.js",
-      "sha256": "1c40d02355f289fecf4a75fa767f2dd07a9d06e3386083e8cf69901935ff6c83"
+      "sha256": "ad92e6b74d17d60609bd384174cc7df4d56d57b74af2a036686ec9d4b0d6a914"
     },
     {
       "path": "cockpit-v48.js",
@@ -187,7 +187,7 @@
     },
     {
       "path": "index.html",
-      "sha256": "ffd574e242b887297bd29dd5021592354e6ac35dd60fd9219f4b7eac6a51e65d"
+      "sha256": "9644a4f4943bd942259ee850436bd12ab3fd39de12962863689ea88a5831b485"
     },
     {
       "path": "logo-96.png",
@@ -231,7 +231,7 @@
     },
     {
       "path": "pwa-client.js",
-      "sha256": "238deb4c7c2936df79fdf769571603b188fbc421dfac3c2d2a66c02e39a33dc3"
+      "sha256": "967eb0e46526fd7ba2bf1644f73043923108bf8dabb506be5250cbf7c5b4bf72"
     },
     {
       "path": "rappels-produits-v24.js",

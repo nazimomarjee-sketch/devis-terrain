@@ -20,6 +20,8 @@ async function ouvrir(w=360,h=740){
   await page.evaluate(()=>{const rows=ODICOLOR_COMMUNES_CENTRES.filter(r=>r[4]);const cl=Array.from({length:8},(_,i)=>({id:i+1,nom:'GARAGE FICTIF NUMERO '+(i+1),ville:rows[i*9][1],cp:rows[i*9][4].split(' ')[0],statutCrm:'client'}));
     return putMany('clients',cl).then(()=>lireTournees()).then(T=>{T[aujourdhui()]={ids:[1,2,3,4,5,6,7,8],res:{},rdv:{2:'14:00'}};return ecrireTournees(T)})});
   await page.goto(origin+'/#/tournee');await page.locator('.t-liste').waitFor();
+  await page.getByRole('link',{name:/Tournée optimisée CHARLIE/}).waitFor();
+  await page.evaluate(()=>document.fonts.ready);
   return {context,page,errs};
 }
 const mesures=page=>page.evaluate(()=>{const nav=document.querySelector('.onglets,nav'),lim=Math.min(innerHeight,nav?nav.getBoundingClientRect().top:innerHeight);
@@ -31,6 +33,7 @@ const mesures=page=>page.evaluate(()=>{const nav=document.querySelector('.onglet
 test('Samsung 360×740 : ≥ 5 garages entièrement visibles, aucune cible < 48 px, aucun chevauchement, aucun défilement horizontal',async()=>{
   const {context,page,errs}=await ouvrir(360,740),m=await mesures(page);
   assert.ok(m.vis>=5,'garages visibles : '+m.vis);assert.deepEqual(m.petites,[]);assert.equal(m.chevauche,0);assert.ok(m.debordH<=0,'défilement horizontal '+m.debordH);assert.equal(m.total,8);
+  assert.equal(await page.locator('.t-liste + .charlie-entree').getAttribute('href'),'#/charlie','CHARLIE reste accessible après les garages');
   assert.deepEqual(errs,[]);await context.close();
 });
 test('autres formats : grand Samsung ≥ 6 garages visibles ; petit écran 320×658 reste utilisable (cibles ≥ 48 px, pas de défilement horizontal)',async()=>{
