@@ -76,7 +76,11 @@ test('un ancien cache reste actif, mais la nouvelle entrée ouvre vrais menus et
     assert.match(await page.locator('.v49-ca-resume').innerText(),/Non renseigné/);
     assert.match(await page.locator('.v23-releve').innerText(),/provisoire/);
     assert.equal(await page.getByRole('progressbar',{name:/Avancement indicatif/}).getAttribute('aria-valuenow'),'12');
-    assert.match(await page.locator('.v23-jalons li[aria-current="date"]').innerText(),/Déc/);
+    const jalon=await page.locator('.v23-jalons li[aria-current="date"]').innerText();
+    assert.match(jalon,/Déc/);
+    assert.match(jalon,/5\s000\s*€/);
+    assert.doesNotMatch(jalon,/Indicatif/);
+    assert.match(await page.locator('.v23-releve').innerText(),/de l’objectif de décembre/);
     assert.ok(apis.includes('/api/charlie/portefeuille'));
     assert.ok(apis.includes('/api/comptes-airtable'));
     assert.equal(stale.isClosed(),false);

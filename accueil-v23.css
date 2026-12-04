@@ -52,7 +52,7 @@
 .v23-accueil-simple .v23-argent{margin:4px 0;gap:4px}
 .v23-accueil-simple .v23-argent strong{font:750 clamp(20px,6vw,32px)/1.1 system-ui,sans-serif;overflow-wrap:anywhere}
 .v23-accueil-simple .v23-lien-calme{display:inline-flex;align-items:center;min-height:48px;min-width:48px;padding:5px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--fg);text-decoration:none;font-size:.95rem;font-weight:700}
-.v23-accueil-simple .v23-charlie{justify-content:center;justify-self:start}
+.v23-accueil-simple .v23-charlie{justify-content:center;justify-self:start;min-width:min(100%,13rem);border-color:var(--acc);padding-inline:16px;font-size:1rem}
 .v23-accueil-simple summary{min-height:48px;cursor:pointer;align-content:center;color:var(--mut);overflow-wrap:anywhere}
 .v23-accueil-simple .v23-preuve{border:0;padding:0;margin:0}
 .v23-accueil-simple .v23-next,.v23-accueil-simple .v24-urgent a,.v23-accueil-simple .v49-tournee a{min-height:48px}

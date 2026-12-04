@@ -290,7 +290,7 @@
     objectif?.classList.add('v38-objectif');
     const titreAccueil=h('div',{class:'v38-accueil-hero'},
       h('div',{class:'v38-accueil-rayon','aria-hidden':'true'}),h('strong',{},'Mon terrain'));
-    const principaux=h('div',{class:'v23-accueil-simple'},titreAccueil,objectif,action,rappels,charlie,tournee,
+    const principaux=h('div',{class:'v23-accueil-simple'},titreAccueil,objectif,charlie,action,rappels,tournee,
       h('details',{class:'carte v23-plus-actions'},h('summary',{},'Plus d’actions'),note,nouveau,devis,produits,activite));
     if(produitsDus&&rappels){
       rappels.querySelector('p')?.remove();

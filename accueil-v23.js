@@ -24,11 +24,11 @@
     const saisies=Boolean(mois&&(mois.nFactures||mois.nAvoirs));
     const cap=2000000;
     const jalons=[
-      {cle:'2026-12',nom:'Déc.',nomLong:'Décembre',suggestion:500000},
+      {cle:'2026-12',nom:'Déc.',nomLong:'Décembre',confirme:500000},
       {cle:'2027-01',nom:'Janv.',nomLong:'Janvier',suggestion:1000000},
-      {cle:'2027-02',nom:'Févr.',nomLong:'Février',suggestion:cap}
+      {cle:'2027-02',nom:'Févr.',nomLong:'Février',confirme:cap}
     ];
-    const cibleDe=j=>j.cle==='2027-02'?cap:objectifDuMois(new Date(j.cle+'-15T12:00:00'))?.cents;
+    const cibleDe=j=>j.confirme??objectifDuMois(new Date(j.cle+'-15T12:00:00'))?.cents;
     const actuel=jalons.find(j=>j.cle===mk);
     const cible=actuel?(cibleDe(actuel)||actuel.suggestion):(om?.cents||cap);
     const cibleIndicative=Boolean(actuel&&!cibleDe(actuel));

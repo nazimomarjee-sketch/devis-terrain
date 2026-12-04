@@ -66,8 +66,8 @@ test('accueil : objectif puis action, tournée résumée ; grandes polices à 20
   assert.equal(await page.locator('.v49-tournee').getByRole('link',{name:'Voir toute la tournée'}).count(),1);
   assert.equal(await page.locator('.v49-tournee .t-ligne').count(),0);
   // Le résumé est rendu avant la fin des adaptations asynchrones de l’accueil.
-  await page.locator('.v23-objectif.v38-objectif + .v23-prochaine').waitFor({state:'attached'});
-  assert.equal(await page.locator('.v23-objectif + .v23-prochaine').count(),1);
+  await page.locator('.v23-objectif.v38-objectif + .v23-charlie + .v23-prochaine').waitFor({state:'attached'});
+  assert.equal(await page.locator('.v23-objectif + .v23-charlie + .v23-prochaine').count(),1);
   await page.addStyleTag({content:'html{font-size:200%!important}'});
   for(const hash of ['#/','#/tournee','#/visite/1']) {
     await page.goto(origin+'/'+hash);await page.waitForTimeout(250);
@@ -103,6 +103,9 @@ test('accueil compact : CA et action visibles sans défiler, vide ou avec une to
     assert.equal(await page.locator('.v23-accueil-simple a[href="#/tournee"]').count(),1);
     assert.equal(await page.locator('.v23-accueil-simple a[href="#/agent"]').count(),0);
     assert.equal(await page.getByRole('link',{name:'Parler à CHARLIE',exact:true}).getAttribute('href'),'#/charlie');
+    const acces=await page.getByRole('link',{name:'Parler à CHARLIE',exact:true}).boundingBox();
+    assert.ok(acces&&acces.height>=48&&acces.width>=160,'accès CHARLIE assez visible pour le toucher');
+    assert.ok(acces.y+acces.height<m.bouton&&acces.y+acces.height<m.nav,'accès avant l’action et au-dessus de la barre mobile');
     assert.equal(await page.locator('.v49-ca-details').evaluate(e=>e.open),false);
     await page.getByLabel('Détails du CA facturé',{exact:true}).click();await page.getByText(/Source : factures et avoirs HT saisis/).waitFor();
     if(vide&&w===412&&process.env.ODICOLOR_CAPTURE_DIR){fs.mkdirSync(process.env.ODICOLOR_CAPTURE_DIR,{recursive:true});await page.screenshot({path:path.join(process.env.ODICOLOR_CAPTURE_DIR,'accueil-compact.png')});}
