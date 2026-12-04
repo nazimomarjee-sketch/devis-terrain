@@ -65,6 +65,8 @@ test('accueil : objectif puis action, tournée résumée ; grandes polices à 20
   await page.goto(origin+'/#/');await page.locator('.v49-tournee').waitFor();
   assert.equal(await page.locator('.v49-tournee').getByRole('link',{name:'Voir toute la tournée'}).count(),1);
   assert.equal(await page.locator('.v49-tournee .t-ligne').count(),0);
+  // Le résumé est rendu avant la fin des adaptations asynchrones de l’accueil.
+  await page.locator('.v23-objectif.v38-objectif + .v23-prochaine').waitFor({state:'attached'});
   assert.equal(await page.locator('.v23-objectif + .v23-prochaine').count(),1);
   await page.addStyleTag({content:'html{font-size:200%!important}'});
   for(const hash of ['#/','#/tournee','#/visite/1']) {
