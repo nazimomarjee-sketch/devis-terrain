@@ -70,6 +70,7 @@ jobs:
           node tests/demo-browser.cjs
           node tests/serveur-demo-browser.cjs
           node tests/charlie-v50-browser.cjs
+          node tests/fiches-airtable-browser.cjs
           node tests/charlie-dialogue-v51-browser.cjs
           node tests/waze-navigation-browser.cjs
       - name: Tester le Bureau et l'application locale (navigateur, données fictives)

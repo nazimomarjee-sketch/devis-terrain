@@ -130,3 +130,86 @@ test('redirection de la JWKS ou d’Airtable : fermeture, aucun second hôte att
     assert.equal(f.appels.filter(u=>u.origin===domaine).length,1);
   }
 });
+test('fiches et photos : exact propriétaire, activation volontaire, projection minimale, lien privé non exposé',async()=>{
+  const {construireWorker}=await import('../workers/odicolor.mjs');
+  const pair=await keys,key=await crypto.subtle.exportKey('jwk',pair.publicKey);
+  const rec='recQWERTYASDFGHJK',att='attQWERTYASDFGHJK', autre='attAAAAAAAAAAAAAA',comptes='tblEEEEEEEEEEEEEE';
+  const base='/api/fiches-airtable', cds='/cdn-cgi/access/certs', mockUrl='https://v5.airtableusercontent.com/synthetic-link?signature=mock',
+    bytes=new Uint8Array([255,216,255,1,2,3]), appels=[];
+  const adresse=()=>'https://external.invalid/no-touch';
+  let variante='',clock=timestamp,annules=0;
+  const w=construireWorker({maintenant:()=>clock,transport:async(u,opts)=>{
+    const x=new URL(u);appels.push(x.origin+x.pathname);assert.equal(opts.redirect,'manual');
+    if(x.pathname===cds)return Response.json({keys:[{...key,kid:'current',use:'sig'}]});
+    if(x.hostname==='v5.airtableusercontent.com'){
+      assert.equal(opts.headers.Authorization,undefined);assert.equal(opts.headers.Cookie,undefined);assert.equal(opts.cache,'no-store');
+      if(['annule type','annule longueur','annule apres exact'].includes(variante)){
+        let lu=0;
+        const body=new ReadableStream({pull(controller){controller.enqueue(lu++===0?bytes:new Uint8Array([0]));},
+          cancel(){annules++;}},{highWaterMark:0});
+        return new Response(body,{headers:{'Content-Type':variante==='annule type'?'image/svg+xml':'image/jpeg',
+          ...(variante==='annule longueur'?{'Content-Length':String(bytes.length+1)}:{})}});
+      }
+      if(variante==='redirect')return new Response(null,{status:302,headers:{Location:adresse()}});
+      if(variante==='bad type')return new Response("<svg/>",{headers:{'Content-Type':'image/svg+xml'}});
+      if(variante==='overflow')return new Response(new Uint8Array(99),{headers:{'Content-Type':'image/jpeg'}});
+      if(variante==='bad bytes')return new Response(new Uint8Array(bytes.length),{headers:{'Content-Type':'image/jpeg'}});
+      if(variante==='expired')clock+=130000;
+      return new Response(bytes,{headers:{'Content-Type':'image/jpeg'}});
+    }
+    assert.equal(x.origin,'https://api.airtable.com');assert.ok(opts.headers.Authorization?.startsWith('Bearer '));
+    if(x.pathname==='/v0/meta/whoami')return Response.json({id:'usrAAAAAAAAAAAAAA',scopes:['data.records:read']});
+    assert.ok(x.pathname.endsWith('/'+comptes));
+    assert.deepEqual(x.searchParams.getAll('fields[]'),['Établissement','Ville','Photos terrain']);
+    assert.ok(['RECORD_ID()="'+rec+'"','NOT({Photos terrain}=BLANK())'].includes(x.searchParams.get('filterByFormula')));
+    const first={id:att,type:'image/jpeg',size:bytes.length,url:mockUrl,filename:'NE PAS EXPOSER'};
+    if(variante==='foreign')first.url=adresse();
+    if(variante==='oversize')first.size=100000000;
+    const second={id:autre,type:'image/svg+xml',size:bytes.length,url:mockUrl};
+    return Response.json({records:[{id:variante==='wrong record'?'recAAAAAAAAAAAAAA':rec,fields:{
+      'Établissement':'Garage photo fictif','Ville':'Ville fictive','Notes':'NE PAS EXPOSER','Photos terrain':[first,second]}}]});
+  }});
+  const val=b64(JSON.stringify({alg:'RS256',kid:'current'}))+'.'+b64(JSON.stringify({
+    iss:issuer,aud:[aud],exp:timestamp/1000+120,iat:timestamp/1000-1,type:'app',email:mail,sub}));
+  const jwt=val+'.'+b64(await crypto.subtle.sign('RSASSA-PKCS1-v1_5',pair.privateKey,Buffer.from(val)));
+  const req=(p,options={})=>w.fetch(new Request(origin+p,{method:options.method,headers:{
+    ...(options.anon?{}:{'Cf-Access-Jwt-Assertion':jwt}),...options.headers
+  }}),{...env,ODICOLOR_AIRTABLE_PHOTOS_ACTIF:options.off?'non':'oui',ODICOLOR_AIRTABLE_COMPTES:comptes});
+  for(const p of [base,base+'/'+rec,base+'/'+rec+'/photo/'+att])assert.equal((await req(p,{anon:true})).status,401);
+  assert.deepEqual(appels,[]);
+  assert.equal((await req(base,{off:true})).status,404);
+  assert.equal((await req(base+'?catalogue=autre')).status,404);
+  assert.equal((await req(base,{method:'POST'})).status,405);
+  assert.equal((await req(base,{headers:{'Sec-Fetch-Site':'same-site'}})).status,401);
+  const list=await req(base);
+  assert.equal(list.status,200);assert.equal(list.headers.get('cache-control'),'private, no-store');
+  assert.deepEqual(await list.json(),{fiches:[{id:rec,nom:'Garage photo fictif',ville:'Ville fictive',total:2}]});
+  const fiche=await req(base+'/'+rec);
+  assert.deepEqual(await fiche.json(),{id:rec,nom:'Garage photo fictif',ville:'Ville fictive',total:2,photos:[{id:att}]});
+  assert.equal(appels.some(x=>x.startsWith('https://v5.')),false);
+  assert.equal((await req(base+'/'+rec+'/photo/'+autre)).status,404);
+  const preview=base+'/'+rec+'/photo/'+att;
+  for(const cas of ['foreign','oversize','wrong record']){
+    variante=cas;
+    const avant=appels.filter(x=>x.startsWith('https://v5.')).length;
+    assert.equal((await req(preview)).status,cas==='wrong record'?503:404);
+    assert.equal(appels.filter(x=>x.startsWith('https://v5.')).length,avant);
+  }
+  for(const cas of ['redirect','bad type','overflow','bad bytes']){
+    variante=cas;assert.equal((await req(preview)).status,503);
+  }
+  for(const cas of ['annule type','annule longueur','annule apres exact']){
+    variante=cas;
+    const avant=annules;
+    assert.equal((await req(preview)).status,503);
+    assert.equal(annules,avant+1,cas);
+  }
+  variante='';
+  const image=await req(preview);
+  assert.equal(image.status,200);assert.equal(image.headers.get('content-type'),'image/jpeg');
+  assert.equal(image.headers.get('cache-control'),'private, no-store');
+  assert.equal(image.headers.get('cross-origin-resource-policy'),'same-origin');
+  assert.deepEqual(new Uint8Array(await image.arrayBuffer()),bytes);
+  variante='expired';assert.equal((await req(preview)).status,401);
+  assert.equal(appels.some(x=>x.startsWith('https://external.invalid')),false);
+});

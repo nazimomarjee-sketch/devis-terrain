@@ -1,5 +1,6 @@
 import planning from '../scripts/tournee-airtable.cjs';
 import portefeuille from '../scripts/portefeuille-airtable.cjs';
+import {lirePhotos,routePhotos} from './photos-airtable.mjs';
 
 const CERTS='/cdn-cgi/access/certs';
 const LOGIN='/bureau/connexion';
@@ -102,11 +103,13 @@ export function construireWorker({transport=(...a)=>fetch(...a),maintenant=Date.
         secondesRestantes:Math.max(0,Math.min(2700,p.exp-Math.floor(maintenant()/1000)))});
       if(api&&!url.search){
         const date=AUJ.exec(path)?.[1];
-        if(!date&&path!==BRIEF&&path!==PORT)return json({erreur:'Introuvable.'},404);
+        const photo=env.ODICOLOR_AIRTABLE_PHOTOS_ACTIF==='oui'?routePhotos(path):null;
+        if(!date&&path!==BRIEF&&path!==PORT&&!photo)return json({erreur:'Introuvable.'},404);
         // I/O et caches d'application propres à cette requête; aucune donnée métier ne sort du Worker avant vérification.
         const client=planning.creerClient({base:env.ODICOLOR_AIRTABLE_BASE,jeton:env.ODICOLOR_AIRTABLE_READ_TOKEN,
           patVerifie:env.ODICOLOR_AIRTABLE_READ_VERIFIE==='oui',transport:sansRedirection,maintenant});
-        const r=date ? await planning.creerPlanning({table:env.ODICOLOR_AIRTABLE_TOURNEES,client,maintenant})(date) :
+        const r=photo ? await lirePhotos(photo,{client,table:env.ODICOLOR_AIRTABLE_COMPTES,transport:sansRedirection}) :
+          date ? await planning.creerPlanning({table:env.ODICOLOR_AIRTABLE_TOURNEES,client,maintenant})(date) :
           path===BRIEF ? await planning.creerBriefing({client,opportunitesId:env.ODICOLOR_AIRTABLE_OPPORTUNITES,
             importsId:env.ODICOLOR_AIRTABLE_IMPORTS_EBP,maintenant})() :
           await portefeuille.creerPortefeuille({client,table:env.ODICOLOR_AIRTABLE_IMPORTS_EBP,
@@ -114,6 +117,8 @@ export function construireWorker({transport=(...a)=>fetch(...a),maintenant=Date.
             anneeFichier:env.ODICOLOR_PORTEFEUILLE_ANNEE_FICHIER,
             decembre:env.ODICOLOR_AIRTABLE_PORTEFEUILLE_DECEMBRE_ACTIF==='oui'})?.();
         if(!temps(p,Math.floor(maintenant()/1000)))return echoue();
+        if(r?.octets)return sansCache(r.octets,200,{'Content-Type':r.type,'Content-Disposition':'inline',
+          'Cross-Origin-Resource-Policy':'same-origin','Content-Security-Policy':"default-src 'none'; sandbox"});
         return r ? json(r.corps,r.statut) : json({erreur:'Accès aux données Airtable indisponible.'},503);
       }
       if(api||path.startsWith('/auth/')||path===LOGIN||path.startsWith('/cdn-cgi/')||

@@ -1,5 +1,5 @@
 {
-  "id": "3a31bee6d4e960bc09907e06b9da7655ea7601d4316ccb4f475056974aa31311",
+  "id": "2d762174efabb3e2ae3af46d2a287452ce82aed1d5f3b216441faf7077f442c3",
   "assets": [
     {
       "path": "accueil-v23.css",
@@ -19,7 +19,7 @@
     },
     {
       "path": "app.js",
-      "sha256": "d38eb82c299158b3cdc847ce8a69f460c6f98f24383316e0d6b81b5c8e5c7ca9"
+      "sha256": "4c4898603578f6ace698aa2cf2596f142fedfdafa9dbf793c4377526f8964d18"
     },
     {
       "path": "apparence-v26.css",
@@ -170,6 +170,10 @@
       "sha256": "6c2d6b1813c51f585ef48394238174d54a6b1c503e99926d0e2e75a1bf7c54d5"
     },
     {
+      "path": "fiches-airtable-v52.js",
+      "sha256": "57b8c3e455cc87dbd40c7bf65734953b65daa5db23373d94a8dd183e4c5f37d6"
+    },
+    {
       "path": "formes-v49.css",
       "sha256": "4b144375fb7072d4d16ec8b1cf9d5e1373b53c873208bc2cdbc4d1a469c2100e"
     },
@@ -203,7 +207,7 @@
     },
     {
       "path": "index.html",
-      "sha256": "c984e32cc9a942e403ef8518f34f445318ec6bca4f769e8362ff15832517c868"
+      "sha256": "c0f7697bb8b34624fced16780b13c36cb32767de291bb022069f5bacea2e7097"
     },
     {
       "path": "logo-96.png",
@@ -247,7 +251,7 @@
     },
     {
       "path": "pwa-client.js",
-      "sha256": "86f22931567ad3acb38ae51d49805e0165aa027e13cc9912653827ece4f4069f"
+      "sha256": "89cb69338ca24f398760863bfa7c66e30920127f1370b3b35757323c33734efc"
     },
     {
       "path": "rappels-produits-v24.js",

@@ -364,7 +364,7 @@ async function marquerDemo() { try { document.body.toggleAttribute('data-demo', 
 async function route() {
   marquerDemo();
   const p = (location.hash || '#/').slice(2).split('?')[0].split('/');
-  { const q = p[0] || 'accueil', tab = q === 'accueil' ? 'accueil' : (q === 'tournee' || q === 'charlie') ? 'tournee' : (q === 'clients' || q === 'client') ? 'clients' : (q === 'devis' || q === 'nouveau') ? 'devis' : (q === 'catalogue' || q === 'article' || q === 'catalogues-pdf') ? 'catalogue' : 'plus'; document.querySelectorAll('.onglets a').forEach(x => x.classList.toggle('on', x.dataset.p === tab)); }
+  { const q = p[0] || 'accueil', tab = q === 'accueil' ? 'accueil' : (q === 'tournee' || q === 'charlie') ? 'tournee' : (q === 'clients' || q === 'client' || q === 'fiches-airtable') ? 'clients' : (q === 'devis' || q === 'nouveau') ? 'devis' : (q === 'catalogue' || q === 'article' || q === 'catalogues-pdf') ? 'catalogue' : 'plus'; document.querySelectorAll('.onglets a').forEach(x => x.classList.toggle('on', x.dataset.p === tab)); }
   try {
     if (p[0] === '' || p[0] === undefined) await pageAccueil();
     else if (p[0] === 'nouveau') await pageChoixClient();
@@ -377,6 +377,7 @@ async function route() {
       catch (_) { montrer('Ma tournée', h('div', { class: 'carte erreur', role: 'alert' }, 'CHARLIE est indisponible.'), h('a', { class: 'btn gros', href: '#/tournee' }, 'Ouvrir la tournée habituelle')); }
     }
     else if (p[0] === 'clients') await pageClients();
+    else if (p[0] === 'fiches-airtable' && p.length === 1) window.ODICOLOR_FICHES_AIRTABLE.ouvrir({h,montrer});
     else if (p[0] === 'client' && /^\d+$/.test(p[1] || '')) await pageClient(Number(p[1]));
     else if (p[0] === 'article' && p[1]) await pageArticle(p.slice(1).join('/'));
     else if (p[0] === 'catalogue') await pageCatalogue();
@@ -1716,6 +1717,7 @@ async function pageClients() {
   const cl = (await getAll('clients')).sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
   montrer('Clients',
     h('p', { class: 'mut' }, cl.length + ' client(s) sur ce téléphone.'),
+    h('a',{class:'btn gros',href:'#/fiches-airtable'},'Fiches Airtable avec photos'),
     cl.map(c => h('div', { class: 'ligne' }, h('span', { class: 'g' }, h('strong', {}, c.nom), c.tel ? h('br') : null, c.tel ? h('small', {}, c.tel) : null),
       h('span', { class: 'rapide' },
         h('a', { class: 'btn sec', href: '#/client/' + c.id }, 'Fiche'),
