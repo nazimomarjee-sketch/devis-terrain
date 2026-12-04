@@ -9,8 +9,9 @@ test('Clients → fiche Airtable exacte → photo synthétique, sans persistance
   const server=creer({user:username,pass:password,mode:'terrain-prive'});
   await new Promise(r=>server.listen(0,'127.0.0.1',r));
   const origin='http://127.0.0.1:'+server.address().port;
-  const browser=await chromium.launch({executablePath:process.env.CHROMIUM || undefined,args:['--no-sandbox']});
+  let browser;
   try {
+    browser=await chromium.launch({executablePath:process.env.CHROMIUM || undefined,args:['--no-sandbox']});
     const context=await browser.newContext({...devices['Galaxy S9+'],locale:'fr-FR',httpCredentials:{username,password,origin}});
     const id='recQWERTYASDFGHJK',id2='recAAAAAAAAAAAAAA',att='attQWERTYASDFGHJK', base='/api/fiches-airtable';
     const appels=[],nom='GARAGE FICHE SYNTHÉTIQUE',ville='Ville synthétique', errors=[];
@@ -28,8 +29,7 @@ test('Clients → fiche Airtable exacte → photo synthétique, sans persistance
       }catch(e){if(!refuser)throw e;}
     });
     const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
-    await page.goto(origin+'/#/clients');
-    await page.getByRole('link',{name:'Fiches Airtable avec photos'}).click();
+    await page.goto(origin+'/#/fiches-airtable');
     await page.getByRole('heading',{name:'Fiches Airtable avec photos'}).waitFor();
     assert.deepEqual(appels,[]);
     const btn=()=>page.getByRole('button',{name:nom+' · '+ville,exact:true});
@@ -57,7 +57,45 @@ test('Clients → fiche Airtable exacte → photo synthétique, sans persistance
     await new Promise((ok,ko)=>{const a=setInterval(()=>{if(held){clearInterval(a);clearTimeout(t);ok();}},10),t=setTimeout(()=>{clearInterval(a);ko(Error('photo non demandée'));},2000);});
     await page.getByRole('link',{name:'Retour aux clients du téléphone'}).click();
     holdFermer();
-    await page.getByRole('link',{name:'Fiches Airtable avec photos'}).waitFor();
+    await page.getByRole('heading',{name:'Clients enregistrés sur ce téléphone'}).waitFor();
     assert.equal(await image.count(),0);assert.deepEqual(errors,[]);
-  } finally {await browser.close();await new Promise(r=>server.close(r));}
+  } finally {await browser?.close();await new Promise(r=>server.close(r));}
+});
+test('Clients affiche d’abord les fiches Airtable sans photo, page suivante, statut, et Waze seulement sur la fiche exacte',async()=>{
+  const server=creer({user:username,pass:password,mode:'terrain-prive'});
+  await new Promise(r=>server.listen(0,'127.0.0.1',r));
+  const origin='http://127.0.0.1:'+server.address().port;
+  let browser;
+  try {
+    browser=await chromium.launch({executablePath:process.env.CHROMIUM || undefined,args:['--no-sandbox']});
+    const context=await browser.newContext({...devices['Galaxy S9+'],locale:'fr-FR',httpCredentials:{username,password,origin}});
+    const id='recQWERTYASDFGHJK',id2='recAAAAAAAAAAAAAA', base='/api/comptes-airtable',next='c3ludGhldGlxdWU';
+    const appels=[],nom='GARAGE SANS PHOTO',ville='Ville synthétique',errors=[];
+    await context.route(origin+'/auth/airtable/session',route=>route.fulfill({json:{disponible:true,active:true,secondesRestantes:60}}));
+    await context.route(origin+base+'**',async route=>{
+      const chemin=new URL(route.request().url()).pathname;appels.push(chemin);
+      if(chemin===base)return route.fulfill({json:{fiches:[{id,nom,ville,statut:'À exclure'}],suite:next}});
+      if(chemin===base+'/page/'+next)return route.fulfill({json:{fiches:[{id:id2,nom:'AUTRE FICHE',ville,statut:'Client'}],suite:null}});
+      if(chemin===base+'/'+id)return route.fulfill({json:{id,nom,ville,statut:'À exclure',adresse:'2 rue Fictive 12345 Ville synthétique',total:0,photos:[]}});
+      assert.fail(chemin);
+    });
+    const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
+    await page.goto(origin+'/#/clients');
+    const fiche=page.getByRole('button',{name:nom+' · '+ville,exact:true});
+    await fiche.waitFor();
+    assert.deepEqual(appels,[base]);
+    await page.getByRole('heading',{name:'Clients enregistrés sur ce téléphone'}).waitFor();
+    await page.getByText('À exclure',{exact:true}).waitFor();
+    await page.getByRole('button',{name:'Voir plus de fiches Airtable'}).click();
+    await page.getByRole('button',{name:/AUTRE FICHE/}).waitFor();
+    await fiche.click();
+    await page.getByRole('heading',{name:nom}).waitFor();
+    assert.deepEqual(appels,[base,base+'/page/'+next,base+'/'+id]);
+    const w=page.getByRole('link',{name:'Ouvrir cette adresse dans Waze'});
+    assert.equal(await w.getAttribute('href'),'https://waze.com/ul?q='+encodeURIComponent('2 rue Fictive 12345 Ville synthétique'));
+    assert.equal(await page.getByRole('button',{name:/Voir la photo/}).count(),0);
+    await page.getByRole('button',{name:'Fermer la fiche privée'}).click();
+    await page.getByRole('heading',{name:nom}).waitFor({state:'detached'});
+    assert.deepEqual(errors,[]);
+  } finally {await browser?.close();await new Promise(r=>server.close(r));}
 });

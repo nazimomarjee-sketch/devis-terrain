@@ -233,3 +233,54 @@ test('voix facultative : owner et activation nécessaires, uniquement scripts vo
   assert.doesNotMatch(page.headers.get('Content-Security-Policy')||'',/wasm-unsafe-eval|unsafe-eval/);
   assert.deepEqual(f.assets,[p,racine+'espeak-ng_1.52.0+dfsg.orig.tar.gz','/index.html']);
 });
+test('clients Airtable : trois pages couvrent toutes les catégories et l’absence de photo ne filtre aucune fiche',async()=>{
+  const {construireWorker}=await import('../workers/odicolor.mjs');
+  const pair=await keys,key=await crypto.subtle.exportKey('jwk',pair.publicKey);
+  const cpts='tblEEEEEEEEEEEEEE',base='/api/comptes-airtable',rec=i=>'rec'+String(i).padStart(14,'0');
+  const statuses=['Client','Prospect','Dormant','À exclure','À vérifier',undefined];
+  const phases=['itrA1/recA1','itrA2/recA2'],lues=[];
+  const fiches=Array.from({length:68},(_,i)=>({id:rec(i),fields:{'Établissement':'GARAGE TEST '+i,Ville:'Ville test','Statut compte':statuses[i%statuses.length],
+    Adresse:'1 rue Fictive 12345 Ville test', Notes:'NE PAS SORTIR', 'Photos terrain':[]}}));
+  const worker=construireWorker({maintenant:()=>timestamp,transport:async(u,init)=>{
+    const x=new URL(u);assert.equal(init.method||'GET','GET');
+    if(x.origin===issuer)return Response.json({keys:[{...key,kid:'current',use:'sig'}]});
+    if(x.pathname==='/v0/meta/whoami')return Response.json({id:'usrAAAAAAAAAAAAAA',scopes:['data.records:read']});
+    assert.ok(x.pathname.endsWith('/'+cpts));
+    const query=x.searchParams,fields=query.getAll('fields[]'), formule=query.get('filterByFormula');
+    if(formule){
+      assert.deepEqual(fields,['Établissement','Ville','Adresse','Statut compte','Photos terrain']);
+      assert.equal(formule,'RECORD_ID()="'+rec(3)+'"');
+      return Response.json({records:[fiches[3]]});
+    }
+    assert.deepEqual(fields,['Établissement','Ville','Statut compte']);
+    assert.equal(query.get('pageSize'),'25');assert.equal(query.get('sort[0][field]'),'Établissement');
+    const off=query.get('offset');
+    const page=off?phases.indexOf(off)+1:0;
+    lues.push(page);
+    return Response.json({records:fiches.slice(page*25,(page+1)*25),...(phases[page]?{offset:phases[page]}:{})});
+  }});
+  const val=b64(JSON.stringify({alg:'RS256',kid:'current'}))+'.'+b64(JSON.stringify({iss:issuer,aud:[aud],
+    exp:timestamp/1000+120,iat:timestamp/1000-1,type:'app',email:mail,sub}));
+  const jwt=val+'.'+b64(await crypto.subtle.sign('RSASSA-PKCS1-v1_5',pair.privateKey,Buffer.from(val)));
+  const req=(p,options={})=>worker.fetch(new Request(origin+p,{method:options.method,headers:{
+    ...(options.anon?{}:{'Cf-Access-Jwt-Assertion':jwt}),...options.headers
+  }}),{...env,ODICOLOR_AIRTABLE_COMPTES:cpts,ODICOLOR_AIRTABLE_PHOTOS_ACTIF:options.off?'non':'oui'});
+  assert.equal((await req(base,{anon:true})).status,401);
+  assert.equal((await req(base,{off:true})).status,404);
+  assert.equal((await req(base+'?base=intrus')).status,404);
+  assert.equal((await req(base+'/page/%2F')).status,404);
+  assert.equal((await req(base,{method:'POST'})).status,405);
+  const collec=[];
+  let p=base;
+  while(p){
+    const x=await req(p);assert.equal(x.status,200);assert.equal(x.headers.get('cache-control'),'private, no-store');
+    const d=await x.json();
+    assert.ok(d.fiches.every(x=>!Object.hasOwn(x,'adresse')&&!Object.hasOwn(x,'photos')));
+    collec.push(...d.fiches);p=d.suite?base+'/page/'+d.suite:null;
+  }
+  assert.deepEqual(lues,[0,1,2]);assert.equal(collec.length,fiches.length);
+  assert.deepEqual(new Set(collec.map(x=>x.statut)),new Set([...statuses.slice(0,-1),null]));
+  const fiche=await req(base+'/'+rec(3));
+  assert.deepEqual(await fiche.json(),{id:rec(3),nom:'GARAGE TEST 3',ville:'Ville test',statut:'À exclure',
+    adresse:'1 rue Fictive 12345 Ville test',total:0,photos:[]});
+});

@@ -1715,13 +1715,16 @@ async function pageClient(id) {
 }
 async function pageClients() {
   const cl = (await getAll('clients')).sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
-  montrer('Clients',
-    h('p', { class: 'mut' }, cl.length + ' client(s) sur ce téléphone.'),
-    h('a',{class:'btn gros',href:'#/fiches-airtable'},'Fiches Airtable avec photos'),
+  if(location.hash!=='#/clients')return;
+  const airtable=h('section',{class:'carte clients-airtable'});
+  montrer('Clients',airtable,
+    h('h2',{},'Clients enregistrés sur ce téléphone'),
+    h('p', { class: 'mut' }, cl.length + ' fiche(s) sur ce téléphone.'),
     cl.map(c => h('div', { class: 'ligne' }, h('span', { class: 'g' }, h('strong', {}, c.nom), c.tel ? h('br') : null, c.tel ? h('small', {}, c.tel) : null),
       h('span', { class: 'rapide' },
         h('a', { class: 'btn sec', href: '#/client/' + c.id }, 'Fiche'),
         h('button', { class: 'btn sec', onclick: () => creerDevis(c) }, 'Devis')))));
+  window.ODICOLOR_FICHES_AIRTABLE.ouvrir({h,montrer,montage:airtable});
 }
 
 // ---------- catalogue ----------

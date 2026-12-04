@@ -73,8 +73,9 @@
      if(p){clearTimeout(p.timer);p.ac.close().catch(()=>{});}
    }
    function parler(texte,fini){
-     if(native.selectionnerVoix())return native.parler(texte,fini);
-     if(!tts||typeof texte!=='string'||!texte.trim())return false;
+     if(typeof texte!=='string'||!texte.trim())return false;
+     // L’installation explicite choisit le moteur vérifié, même si Android annonce une autre voix locale.
+     if(!tts)return native.parler(texte,fini);
      arreterLecture();
      let ac;
      try{ac=new AudioContext();}catch(_){return false;}
@@ -102,7 +103,7 @@
      installation?.abort();installation=null;
      arreterLecture();tts?.terminate();tts=null;
    }
-   return {installer,nettoyer,selectionnerVoix:()=>native.selectionnerVoix()||(tts?{locale:true}:null),parler,arreterLecture,
+   return {installer,nettoyer,selectionnerVoix:()=>tts?{locale:true}:native.selectionnerVoix(),parler,arreterLecture,
      verifier:()=>native.verifier(),annulerVerification(){installation?.abort();native.annulerVerification();},
      ecouter:r=>native.ecouter(r),arreter:()=>native.arreter(),terminerEcoute:()=>native.terminerEcoute()};
  }

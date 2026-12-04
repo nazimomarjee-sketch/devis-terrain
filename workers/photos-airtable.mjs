@@ -87,3 +87,48 @@ export async function lirePhotos(sel,{client,table,transport}){
     return a?await photoSource(transport,a):absent();
   }catch{return panne();}
 }
+
+const COMPTES='/api/comptes-airtable';
+const ADRESSE='Adresse', STATUT='Statut compte';
+const CURSEUR=/^[A-Za-z0-9_-]{1,216}$/;
+const RAW=/^[A-Za-z0-9._/+=-]{1,160}$/;
+const coder=s=>btoa(s).replace(/=/g,'').replace(/\+/g,'-').replace(/\//g,'_');
+function decoder(s){
+  if(!CURSEUR.test(s)||s.length%4===1)return null;
+  try{
+    const v=atob(s.replace(/-/g,'+').replace(/_/g,'/'));
+    return RAW.test(v)&&coder(v)===s?v:null;
+  }catch{return null;}
+}
+function compte(x){
+  const f=x?.fields;
+  if(!ID.test(x?.id||'')||!f)throw Error();
+  return {id:x.id,nom:propre(f[NOM],180),ville:propre(f[VILLE],120),
+    statut:propre(f[STATUT],60)};
+}
+export function routeComptes(path){
+  if(path===COMPTES)return {};
+  const m=/^\/api\/comptes-airtable\/(rec[A-Za-z0-9]{14})$/.exec(path);
+  if(m)return {id:m[1]};
+  const p=/^\/api\/comptes-airtable\/page\/([A-Za-z0-9_-]{1,216})$/.exec(path);
+  const c=p&&decoder(p[1]);return c?{offset:c}:null;
+}
+export async function lireComptes(sel,{client,table,photosAutorisees}){
+  if(!TABLE.test(table||''))return panne();
+  try{
+    if(!sel.id){
+      const {fiches,suite}=await client.pageComptes(table,sel.offset);
+      const sortie=fiches.map(compte);
+      if(new Set(sortie.map(x=>x.id)).size!==sortie.length)return panne();
+      return r(200,{fiches:sortie,suite:suite?coder(suite):null});
+    }
+    const rows=await client.table(table,{champs:[NOM,VILLE,ADRESSE,STATUT,...(photosAutorisees?[PHOTOS]:[])],maximum:2,
+      formule:'RECORD_ID()="'+sel.id+'"'});
+    if(!rows.length)return absent();
+    if(rows.length!==1||rows[0]?.id!==sel.id)return panne();
+    const ap=photosAutorisees&&Array.isArray(rows[0].fields[PHOTOS])?rows[0].fields[PHOTOS]:[];
+    const photos=ap.slice(0,PMAX).map(meta).filter(Boolean);
+    return r(200,{...compte(rows[0]),adresse:propre(rows[0].fields[ADRESSE],180),total:ap.length,
+      photos:[...new Set(photos.map(a=>a.id))].map(id=>({id}))});
+  }catch{return panne();}
+}

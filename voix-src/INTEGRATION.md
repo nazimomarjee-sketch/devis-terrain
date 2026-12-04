@@ -2,8 +2,8 @@
 
 Ce package ne contient aucun modèle ni moteur de reconnaissance vocale. Le micro
 natif, lorsqu’il est explicitement local, ne change pas. La lecture native
-française strictement locale est préférée ; le Worker eSpeak NG français
-`fr+m3` fournit le repli sans réseau après demande explicite. Le cache opt-in
+française strictement locale est utilisée tant que le Worker eSpeak NG français
+`fr+m3` n’a pas été explicitement chargé. Le choix eSpeak prend alors priorité. Le cache opt-in
 contient les binaires publics vérifiés, jamais la réponse, du texte ou de l'audio.
 Le Worker est arrêté à la sortie, au masquage et à la fermeture de l’écran.
 

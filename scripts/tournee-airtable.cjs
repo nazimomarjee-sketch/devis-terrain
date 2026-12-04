@@ -36,18 +36,34 @@ function creerClient({ base, jeton, patVerifie = false, transport = fetch, maint
     })().finally(() => { verification = null; });
     return verification;
   }
-  async function table(id, { champs, maximum, formule }) {
+  async function urlTable(id,champs) {
     if (!configure || !/^tbl[A-Za-z0-9]{14}$/.test(id || '')) throw new Error('Lecture désactivée');
     await portee();
     const url = new URL('https://api.airtable.com/v0/' + base + '/' + id);
     for (const champ of champs) url.searchParams.append('fields[]', champ);
+    return url;
+  }
+  async function table(id, { champs, maximum, formule }) {
+    const url = await urlTable(id,champs);
     url.searchParams.set('maxRecords', String(maximum));
     if (formule) url.searchParams.set('filterByFormula', formule);
     const retour = await get(url);
     if (!Array.isArray(retour.records) || retour.offset) throw new Error('Réponse incomplète');
     return retour.records;
   }
-  return { table };
+  async function pageComptes(id,offset) {
+    const forme=v=>typeof v==='string'&&/^[A-Za-z0-9._/+=-]{1,160}$/.test(v);
+    if(offset!==undefined&&!forme(offset))throw Error('Page non valide');
+    const url=await urlTable(id,['Établissement','Ville','Statut compte']);
+    url.searchParams.set('pageSize','25');
+    url.searchParams.set('sort[0][field]','Établissement');
+    if(offset)url.searchParams.set('offset',offset);
+    const r=await get(url);
+    if(!Array.isArray(r.records)||r.records.length>25||
+        (r.offset!==undefined&&(!forme(r.offset)||r.offset===offset||r.records.length===0)))throw Error('Page incomplète');
+    return {fiches:r.records,suite:r.offset};
+  }
+  return { table,pageComptes };
 }
 function creerPlanning({ table, client, maintenant = Date.now, ...options } = {}) {
   const service = client || creerClient({ ...options, maintenant });

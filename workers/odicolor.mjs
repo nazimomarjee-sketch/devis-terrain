@@ -2,7 +2,7 @@ import packVoix from '../voix-src/pack.json' with {type:'json'};
 const ACTIFS_VOCAUX=new Set(Object.values(packVoix).map(e=>e.chemin));
 import planning from '../scripts/tournee-airtable.cjs';
 import portefeuille from '../scripts/portefeuille-airtable.cjs';
-import {lirePhotos,routePhotos} from './photos-airtable.mjs';
+import {lireComptes,lirePhotos,routeComptes,routePhotos} from './photos-airtable.mjs';
 
 const CERTS='/cdn-cgi/access/certs';
 const LOGIN='/bureau/connexion';
@@ -105,12 +105,16 @@ export function construireWorker({transport=(...a)=>fetch(...a),maintenant=Date.
         secondesRestantes:Math.max(0,Math.min(2700,p.exp-Math.floor(maintenant()/1000)))});
       if(api&&!url.search){
         const date=AUJ.exec(path)?.[1];
-        const photo=env.ODICOLOR_AIRTABLE_PHOTOS_ACTIF==='oui'?routePhotos(path):null;
-        if(!date&&path!==BRIEF&&path!==PORT&&!photo)return json({erreur:'Introuvable.'},404);
+        const photosAutorisees=env.ODICOLOR_AIRTABLE_PHOTOS_ACTIF==='oui';
+        const comptesAutorises=(photosAutorisees||env.ODICOLOR_AIRTABLE_COMPTES_ACTIFS==='oui')&&/^tbl[A-Za-z0-9]{14}$/.test(env.ODICOLOR_AIRTABLE_COMPTES||'');
+        const com=comptesAutorises?routeComptes(path):null;
+        const photo=photosAutorisees?routePhotos(path):null;
+        if(!date&&path!==BRIEF&&path!==PORT&&!photo&&!com)return json({erreur:'Introuvable.'},404);
         // I/O et caches d'application propres à cette requête; aucune donnée métier ne sort du Worker avant vérification.
         const client=planning.creerClient({base:env.ODICOLOR_AIRTABLE_BASE,jeton:env.ODICOLOR_AIRTABLE_READ_TOKEN,
           patVerifie:env.ODICOLOR_AIRTABLE_READ_VERIFIE==='oui',transport:sansRedirection,maintenant});
-        const r=photo ? await lirePhotos(photo,{client,table:env.ODICOLOR_AIRTABLE_COMPTES,transport:sansRedirection}) :
+        const r=com ? await lireComptes(com,{client,table:env.ODICOLOR_AIRTABLE_COMPTES,photosAutorisees}) :
+          photo ? await lirePhotos(photo,{client,table:env.ODICOLOR_AIRTABLE_COMPTES,transport:sansRedirection}) :
           date ? await planning.creerPlanning({table:env.ODICOLOR_AIRTABLE_TOURNEES,client,maintenant})(date) :
           path===BRIEF ? await planning.creerBriefing({client,opportunitesId:env.ODICOLOR_AIRTABLE_OPPORTUNITES,
             importsId:env.ODICOLOR_AIRTABLE_IMPORTS_EBP,maintenant})() :

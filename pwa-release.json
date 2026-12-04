@@ -1,5 +1,5 @@
 {
-  "id": "0270ceb99ebbf9cbaf26ae4b50ed1708504a440efa7a15a4f6afbe0d52f0cb11",
+  "id": "6d88d0f8ccb5d0449d48044552003b3bdf423bdf9f1c708d2199811caec89f50",
   "assets": [
     {
       "path": "accueil-v23.css",
@@ -19,7 +19,7 @@
     },
     {
       "path": "app.js",
-      "sha256": "4c4898603578f6ace698aa2cf2596f142fedfdafa9dbf793c4377526f8964d18"
+      "sha256": "70fe26a9d6730705a12c0d6d221eb69b005a3df105d114cb0d2f823a95533f1c"
     },
     {
       "path": "apparence-v26.css",
@@ -131,7 +131,7 @@
     },
     {
       "path": "charlie-voix-pack-v53.js",
-      "sha256": "9877098222a06532f5b3eaae073f19acf9b2fa49ab09112b7561d9538ca2c3e9"
+      "sha256": "378c2369625f908117ddb64564ab20f91a425119eba14986744b9ebe0f2fcec6"
     },
     {
       "path": "cockpit-v48.js",
@@ -175,7 +175,7 @@
     },
     {
       "path": "fiches-airtable-v52.js",
-      "sha256": "57b8c3e455cc87dbd40c7bf65734953b65daa5db23373d94a8dd183e4c5f37d6"
+      "sha256": "9f6cee9701bfaf023abdd755dac6a2be82d27b9ba1862eead2695a949e1aaec2"
     },
     {
       "path": "formes-v49.css",
@@ -211,7 +211,7 @@
     },
     {
       "path": "index.html",
-      "sha256": "fab02c1947a762d12762cd374efe6846f520f5ed5f1aaa0eef301a68bfd4b524"
+      "sha256": "2ef3a23d3fe60cc8f0496f99caff40078759729278a2f1b494ea3e3c976c8404"
     },
     {
       "path": "logo-96.png",
@@ -255,7 +255,7 @@
     },
     {
       "path": "pwa-client.js",
-      "sha256": "58c17a4ccfd68bc101cfcda4c91556af3f73012a29ddf6e4c55d1c0a6462607e"
+      "sha256": "d51b4c97235f525125ecb16bda5e647aa895784ff98de5c54da1151044a59db2"
     },
     {
       "path": "rappels-produits-v24.js",
