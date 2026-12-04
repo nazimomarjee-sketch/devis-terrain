@@ -66,7 +66,7 @@ test('Airtable masque les portées d’un PAT : attestation de provisionnement o
 test('frontière HTTP : authentification terrain, lecture seule, sans cache ni API côté démo', async t => {
   for (const mode of ['terrain-prive', 'demo-prive']) {
     let lectures = 0;
-    const s = creer({ user: 'local', pass: 'Mot-de-passe-test', mode, proprietaireUnique: true, planning: async d => {
+    const s = creer({ user: 'local', pass: 'Mot-de-passe-test', mode, planning: async d => {
       lectures++;
       return { statut: 200, corps: { date: d, garages: ['Exemple'] } };
     } });
@@ -81,13 +81,13 @@ test('frontière HTTP : authentification terrain, lecture seule, sans cache ni A
     assert.equal((await fetch(url, { method: 'HEAD', headers })).status, mode === 'terrain-prive' ? 405 : 404);
     assert.equal(lectures, 0);
     const rep = await fetch(url, { headers });
-    assert.equal(rep.status, mode === 'terrain-prive' ? 200 : 404);
+    assert.equal(rep.status, mode === 'terrain-prive' ? 503 : 404);
     if (mode === 'terrain-prive') {
       assert.equal(rep.headers.get('cache-control'), 'private, no-store');
       assert.equal(rep.headers.get('access-control-allow-origin'), null);
-      assert.equal((await rep.json()).date, date);
+      assert.match((await rep.json()).erreur,/indisponible/);
     }
-    assert.equal(lectures, mode === 'terrain-prive' ? 1 : 0);
+    assert.equal(lectures, 0);
   }
 });
 

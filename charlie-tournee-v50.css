@@ -19,3 +19,6 @@ main .charlie-grille .charlie-b{min-height:68px!important;font-size:1.02rem;font
 .charlie-dialogue-form input{min-height:52px;font-size:1rem}
 .charlie-dialogue-message{padding:9px 0;border-top:1px solid currentColor;overflow-wrap:anywhere}
 .charlie-dialogue-message p{white-space:pre-line;margin:.3rem 0}
+
+.charlie-prive [hidden]{display:none!important}
+.charlie-prive input{min-height:52px}

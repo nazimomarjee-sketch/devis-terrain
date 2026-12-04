@@ -16,12 +16,12 @@
       statut: texte(reponse.statut, 120), alertes: (Array.isArray(reponse.alertes) ? reponse.alertes : [])
         .slice(0, 20).map(x => texte(x, 220)).filter(Boolean) };
   }
-  async function lire(jour, fetchImpl = globalThis.fetch) {
+  async function lire(jour, fetchImpl = globalThis.fetch, signalExterne) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(jour)) return { etat: 'invalide' };
     let r;
     try {
       r = await fetchImpl('/api/tournee/laurent/' + jour, { cache: 'no-store', credentials: 'same-origin',
-        mode: 'same-origin', redirect: 'manual', signal: AbortSignal.timeout(13500), headers: { Accept: 'application/json' } });
+        mode: 'same-origin', redirect: 'manual', signal: signalExterne ? AbortSignal.any([signalExterne,AbortSignal.timeout(13500)]) : AbortSignal.timeout(13500), headers: { Accept: 'application/json' } });
     } catch (e) { return { etat: 'indisponible' }; }
     if (r.type === 'opaqueredirect' || (r.status >= 300 && r.status < 400)) return { etat: 'invalide' };
     if (r.status >= 500) return { etat: 'indisponible' };

@@ -17,43 +17,18 @@
   // ----- état persistant (une tournée du jour + dernière tournée pour l'hors-ligne) -----
   async function chargerEtat() {
     const e = await lireMeta('charlieTournee', null);
-    return e && typeof e === 'object' ? e : null;
+    return ODICOLOR_BACKUP.tourneeSansPrive(e && typeof e === 'object' ? e : null);
   }
   async function sauverEtat(e) { e.maj = new Date().toISOString(); await ecrireMeta('charlieTournee', e); }
   // Mémoire de la tournée : journal local (borné).
   async function memoriser(evt) {
-    try { const J = T.journaliser(await lireMeta('charlieJournal', null), evt); await ecrireMeta('charlieJournal', J); } catch (e) { /* journal facultatif */ }
+    try { const J = T.journaliser(ODICOLOR_BACKUP.journalSansPrive(await lireMeta('charlieJournal', null)), evt); await ecrireMeta('charlieJournal', J); } catch (e) { /* journal facultatif */ }
   }
   const reglages = async () => ({ ...REGL_DEF, ...(await lireMeta('charlieReglages', {})), appli: 'waze', osrm: '', vroom: '' });
-  const aliasLire = () => lireMeta('charlieAlias', {});
-
-  // ----- données de l'application → entrées du moteur -----
-  // Feuille de Laurent : CHARLIE (cockpit/Airtable) d'abord, dernier cache ensuite, feuille de l'application en dernier recours.
-  async function chargerLaurent(jour) {
-    const cache = await lireMeta('charlieLaurentPrivee', {});
-    const { etat, feuille } = typeof CharlieLaurent !== 'undefined' ? await CharlieLaurent.lire(jour) : { etat: 'invalide' };
-    let L = null;
-    if (etat === 'ok') {
-      L = cache[jour] = { ...feuille, recuLe: new Date().toISOString() };
-      Object.keys(cache).sort().slice(0, -30).forEach(k => delete cache[k]);
-    } else if (etat === 'indisponible') {
-      L = cache[jour] || null;
-    } else if (cache[jour]) {
-      // Ne pas faire revivre une feuille désavouée par le serveur derrière une future coupure.
-      delete cache[jour];
-    }
-    if (etat !== 'indisponible') {
-      try { await ecrireMeta('charlieLaurentPrivee', cache); } catch (e) { /* le verdict courant prime sur le cache */ }
-    }
-    if (!L) return { etat };
-    const ageMin = Math.floor(Math.max(0, Date.now() - Date.parse(L.recuLe)) / 60000);
-    const age = Number.isFinite(ageMin) ? (ageMin < 60 ? ageMin + ' min' : Math.floor(ageMin / 60) + ' h') : 'inconnu';
-    return { etat, feuille: { noms: L.garages, heures: L.heures, zone: L.zone, statut: L.statut || null, alertes: L.alertes,
-      source: etat === 'ok' ? 'Feuille de Laurent (serveur)' : 'Feuille de Laurent en cache · copie du ' +
-        new Date(L.recuLe).toLocaleString('fr-FR') + ' · âge : ' + age } };
-  }
-  async function contexte(avecLaurent = true) {
-    const [clients, devis, appris, R, caStore, alias] = [await getAll('clients'), await getAll('devis'), await lireMeta('charlieAppris', null), await reglages(), await lireMeta('caFacture', null), await aliasLire()];
+  // L'optimiseur persistant travaille uniquement sur les données du téléphone.
+  async function contexte() {
+    const [clients, devis, appris, R, caStore] = await Promise.all([getAll('clients'), getAll('devis'),
+      lireMeta('charlieAppris', null), reglages(), lireMeta('caFacture', null)]);
     const now = new Date(), auj = jourLocal(now);
     if (typeof ODICOLOR_CARTE !== 'undefined' && typeof ODICOLOR_COMMUNES_CENTRES !== 'undefined') { try { ODICOLOR_CARTE.charger(ODICOLOR_COMMUNES_CENTRES); } catch (e) { /* déjà chargé */ } }
     const placer = (c) => {
@@ -66,24 +41,15 @@
         && (!nom || T.nomCleExporte(r[1]) === nom));
       return lignes.length === 1 ? { lat: lignes[0][2], lng: lignes[0][3], precision: 'commune' } : null;
     };
-    let laurent = [], laurentInfo = null, secteurs = T.secteursDuJour(auj);
-    const lue = avecLaurent ? await chargerLaurent(auj) : {}, L = lue.feuille;
-    if (L) {
-      const res = CX.resoudreLaurent({ noms: L.noms, clients, alias, heures: L.heures }); laurent = res.laurent; laurentInfo = { ...res, source: L.source, zone: L.zone, statut: L.statut, alertes: L.alertes };
-      const sz = T.parserSecteurs(L.zone); if (sz.length) secteurs = sz;
-    } else {
-      // Repli : feuille de route de l'application (plan du jour : visites, étapes, visites reportées).
-      const P = typeof planSemaine === 'function' ? planSemaine(devis, clients, now) : { plan: {} }, vus = new Set();
-      for (const it of ((P.plan && P.plan[auj]) || [])) {
-        const m = /^#\/client\/(\d+)$/.exec(it.href || ''); if (!m || !['Visite', 'Étape'].includes(it.tag) || vus.has(m[1])) continue;
-        vus.add(m[1]); const c = clients.find((x) => String(x.id) === m[1]), l = { id: m[1] };
-        if (c && c.rdv && c.rdv.date === auj && T.hms(c.rdv.heure) != null) l.heure = c.rdv.heure;
-        laurent.push(l);
-      }
-      const raison = ({ acces_refuse: 'accès à la feuille refusé', absente: 'pas de feuille pour cette date',
-        conflit: 'plusieurs feuilles en conflit', invalide: 'réponse de la feuille invalide' })[lue.etat] || 'feuille de Laurent indisponible';
-      laurentInfo = { source: 'planning du téléphone (' + raison + ')', inconnus: [], ambigus: [], repetitions: [], complet: true };
+    const laurent=[], secteurs=T.secteursDuJour(auj);
+    const P = typeof planSemaine === 'function' ? planSemaine(devis, clients, now) : { plan: {} }, vus = new Set();
+    for (const it of ((P.plan && P.plan[auj]) || [])) {
+      const m = /^#\/client\/(\d+)$/.exec(it.href || ''); if (!m || !['Visite', 'Étape'].includes(it.tag) || vus.has(m[1])) continue;
+      vus.add(m[1]); const c = clients.find((x) => String(x.id) === m[1]), l = { id: m[1] };
+      if (c && c.rdv && c.rdv.date === auj && T.hms(c.rdv.heure) != null) l.heure = c.rdv.heure;
+      laurent.push(l);
     }
+    const laurentInfo = { source: 'planning du téléphone (sans données Airtable)' };
     const H = CX.horairesDuJour(R, auj), opt = CX.optionsMoteur(R);
     const ctxFns = { placer, finance: CX.financeParClient({ clients, caStore, maintenant: now.getTime(), enRetard: (f, ms) => typeof enRetard === 'function' && enRetard(f, ms) }),
       echeance: (c) => (typeof echeance === 'function' ? echeance(c, now.getTime()) : null), relanceDue: (d, ms) => relanceDue(d, ms), montantHt: (d) => totaux(d).ht / 100 };
@@ -222,25 +188,38 @@
   // ----- affichage -----
   const fmtMin = (m) => (m >= 60 ? Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0') : m + ' min');
   const gros = (txt, fn, cls) => h('button', { class: 'btn charlie-b ' + (cls || ''), type: 'button', onclick: fn }, txt);
-  let dialogueUi, generationRendu = 0;
+  let dialogueUi, donneesPrivees, generationRendu = 0;
   function quitterVocal() {
     ++generationRendu;
     arreterDictee(); dicteeRapport = null;
+    donneesPrivees?.couper(); donneesPrivees = undefined;
     dialogueUi?.fermer();
     dialogueUi = undefined;
   }
   addEventListener('hashchange', () => { if (location.hash !== '#/charlie') quitterVocal(); });
   addEventListener('pagehide', () => {
-    pageEnPause = true; ++generationRendu; arreterDictee(); dialogueUi?.fermer();
+    pageEnPause = true; ++generationRendu; arreterDictee(); donneesPrivees?.couper(); dialogueUi?.fermer();
     // L'interface et ses références existent toujours après une vraie restauration BFCache.
   });
   addEventListener('pageshow', () => { pageEnPause = false; });
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) { arreterDictee(); dialogueUi?.suspendre(); }
+    if (document.hidden) { arreterDictee(); donneesPrivees?.couper(); dialogueUi?.suspendre(); }
   });
+  addEventListener('offline',()=>donneesPrivees?.couper('Hors connexion : les données privées ne sont pas affichées.'));
+  function blocProprietaire() {
+    if(typeof CharliePrive==='undefined')return null;
+    if(!donneesPrivees)donneesPrivees=CharliePrive.panneau({h,actif:audioActif,aujourdhui:()=>jourLocal(new Date()),
+      effacerDialogue:()=>dialogueUi?.purgerPrive()});
+    return donneesPrivees.zone;
+  }
   function blocDialogue() {
     if (typeof CharlieDialogueUI === 'undefined') return null;
     if (!dialogueUi) dialogueUi = CharlieDialogueUI.panneau({ h, avantAudio:arreterDictee, actif:audioActif,
+      lireAirtable:async(signal,marquer)=>{
+        const b=await donneesPrivees?.lancer(s=>CharlieDialogue.lireBriefing(fetch,s),signal);
+        if(b&&!signal.aborted)marquer();
+        return b;
+      },
       lireLocal:async () => {
         const [clients, tournee, tournees, factures] = await Promise.all([getAll('clients'), chargerEtat(), lireTournees(), lireMeta('caFacture', null)]);
         return { auj:jourLocal(new Date()), clients, tournee, tournees,
@@ -264,7 +243,7 @@
       const lien = navWaze(cible);
       entete.append(h('small', { class: 'etiq' }, 'PROCHAIN · ' + (rests.length) + ' restant(s)' + (T.secteursDuJour(auj).length ? ' · secteur ' + T.secteursDuJour(auj).join('/') : '')), h('div', { class: 'charlie-nom' }, cible.nom),
         h('div', { class: 'charlie-ligne' }, cible.debut + ' · ' + cible.duree / 60 + ' min · trajet ' + cible.trajetMin + ' min / ' + cible.trajetKm + ' km'),
-        h('small', { class: 'mut' }, (cible.laurent ? 'Feuille de Laurent' : 'Ajout CHARLIE') + ' · ' + (cible.type || '').replace(/_/g, ' ') + ' · score ' + cible.score + (cible.rdv ? ' · RDV fixé' : '') + (String(cible.dureeSource || '').startsWith('HYP') ? ' · durée = hypothèse' : '')),
+        h('small', { class: 'mut' }, (cible.laurent ? 'Planning du téléphone' : 'Ajout CHARLIE') + ' · ' + (cible.type || '').replace(/_/g, ' ') + ' · score ' + cible.score + (cible.rdv ? ' · RDV fixé' : '') + (String(cible.dureeSource || '').startsWith('HYP') ? ' · durée = hypothèse' : '')),
         h('a', { class: 'btn sec', href: '#/client/' + cible.garageId }, 'Fiche du garage'),
         lien ? null : h('small', { class: 'mut' }, 'Adresse à vérifier sur la fiche. Le centre de la commune ne sert pas de destination Waze.'));
     } else if (etat && etat.plan && !hier) entete.append(h('strong', {}, rests.length ? 'Aucune visite sélectionnée' : '✅ Tournée terminée'), h('div', { class: 'charlie-ligne' }, etat.faits.length + ' garage(s) traité(s)'));
@@ -272,7 +251,7 @@
     // --- boutons
     const zoneRapport = h('textarea', { rows: 3, maxlength: 2000, placeholder: 'Rapport de visite (dicté ou saisi)…', 'aria-label': 'Rapport de visite', style: 'display:none;width:100%' });
     const bDicter = h('button', { class: 'btn charlie-b sec', type: 'button' }, '🎤 DICTER MON RAPPORT');
-    const attente = h('p', { class: 'mut', role: 'status', hidden: true }, 'CHARLIE prépare la tournée et vérifie la feuille de Laurent…');
+    const attente = h('p', { class: 'mut', role: 'status', hidden: true }, 'CHARLIE prépare ta tournée locale…');
     let occupee = false;
     const occupe = async (fn) => {
       if (occupee) return;
@@ -322,7 +301,7 @@
     // --- proposition en attente (écarts avec Laurent et agents)
     const prop = etat && etat.proposition ? bloc_proposition(etat, redessiner, occupe) : null;
     // --- liste compacte + bilan
-    const liste = rests.length ? h('div', { class: 'carte' }, h('small', { class: 'etiq' }, 'À VENIR'), rests.map((o, i) => h('div', { class: 'ligne charlie-lg' }, h('span', { class: 'g' }, h('strong', {}, o.debut + ' ' + o.nom), h('br'), h('small', {}, (o.laurent ? 'Laurent' : 'Ajout CHARLIE') + ' · ' + o.duree / 60 + ' min · ' + o.trajetKm + ' km')), h('a', { class: 'btn sec', href: '#/client/' + o.garageId }, 'Fiche')))) : null;
+    const liste = rests.length ? h('div', { class: 'carte' }, h('small', { class: 'etiq' }, 'À VENIR'), rests.map((o, i) => h('div', { class: 'ligne charlie-lg' }, h('span', { class: 'g' }, h('strong', {}, o.debut + ' ' + o.nom), h('br'), h('small', {}, (o.laurent ? 'Planning local' : 'Ajout CHARLIE') + ' · ' + o.duree / 60 + ' min · ' + o.trajetKm + ' km')), h('a', { class: 'btn sec', href: '#/client/' + o.garageId }, 'Fiche')))) : null;
     const bilan = etat && etat.plan && etat.reel && etat.reel.length ? bloc_bilan(etat) : null;
     const reglages_ = bloc_reglages(R, redessiner);
     const tot = etat && etat.plan && !hier ? h('p', { class: 'mut' }, etat.plan.totaux.visites + ' visites · ' + etat.plan.totaux.km + ' km · conduite ' + fmtMin(etat.plan.totaux.conduiteMin) + ' · clients ' + fmtMin(etat.plan.totaux.clientMin) + ' · ' + etat.plan.source) : null;
@@ -333,60 +312,53 @@
         new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(factures.totalCents / 100) + ' HT.' :
         'Aucune facture ni aucun avoir du mois enregistré sur ce téléphone.');
 
-    const LI = (etat && etat.proposition && etat.proposition.laurentInfo) || null;
-    const aConfirmer = LI && (LI.inconnus.length || LI.ambigus.length) ? h('div', { class: 'carte alerte' }, h('strong', {}, 'Feuille de Laurent : ' + (LI.inconnus.length + LI.ambigus.length) + ' garage(s) à rapprocher'),
-      h('small', { class: 'mut', style: 'display:block' }, 'Source : ' + LI.source + '. CHARLIE ne devine jamais : confirme la bonne fiche (mémorisé pour les prochaines fois).'),
-      LI.inconnus.concat(LI.ambigus).map((x) => h('div', { class: 'charlie-lg' }, h('div', {}, '#' + x.rang + ' ' + x.nom), (x.candidats || []).length ? h('div', { class: 'actions' }, x.candidats.map((c) => h('button', { class: 'btn sec', type: 'button', onclick: async () => { const A = await aliasLire(); A[T.nomCleExporte(x.nom)] = c.id; await ecrireMeta('charlieAlias', A); memoriser({ type: 'note', jour: auj, note: 'Rapprochement confirmé : ' + x.nom + ' → #' + c.id }); toast('Rapprochement mémorisé. Relance OPTIMISER.'); redessiner(); } }, c.nom + (c.sim ? ' (' + Math.round(c.sim * 100) + ' %)' : '')))) : h('small', { class: 'mut' }, 'Aucune fiche proche : à créer ou à corriger dans la base.'))),
-      LI.repetitions.length ? h('small', { class: 'mut', style: 'display:block' }, 'Répétitions dans la feuille (conservées, à clarifier avec Laurent) : ' + LI.repetitions.map((r) => r.nom + ' (rangs ' + r.rangs.join(', ') + ')').join(' ; ')) : null) : null;
     let matin = null, soir = null;
     if (CC && etat && etat.plan && !hier) {
-      try { const C0 = await contexte(false), M = CC.preparerMatin({ jour: auj, plan: etat.plan, clients: C0.clients, finance: C0.ctxFns.finance });
+      try { const C0 = await contexte(), M = CC.preparerMatin({ jour: auj, plan: etat.plan, clients: C0.clients, finance: C0.ctxFns.finance });
         matin = h('details', { class: 'carte' }, h('summary', {}, 'Préparation du matin : mes 3 actions'), M.troisActions.map((a) => h('div', { class: 'charlie-lg' }, h('strong', {}, a.ordre + '. ' + a.action), h('br'), h('small', { class: 'mut' }, 'Preuve : ' + a.preuve))),
           M.vigilance.length ? h('div', {}, h('small', { class: 'etiq' }, 'POINTS DE VIGILANCE'), M.vigilance.map((v) => h('small', { style: 'display:block' }, '⚠ ' + v))) : null,
           h('small', { class: 'mut', style: 'display:block' }, M.transition), h('small', { class: 'mut', style: 'display:block' }, M.avertissement),
           M.fiches.map((f) => h('details', {}, h('summary', {}, f.heure + ' ' + f.nom + (f.laurent ? ' · Laurent' : '')), h('small', { style: 'display:block' }, 'CA 12 mois : ' + f.resume.ca12 + ' · dernière facture : ' + f.resume.derniereFacture + ' · visites vues : ' + f.resume.visitesVues), f.vigilance.map((v) => h('small', { style: 'display:block' }, '⚠ ' + v)), h('small', { class: 'etiq' }, 'QUESTIONS À POSER'), f.questions.map((q) => h('small', { style: 'display:block' }, '• ' + q)), f.informationsManquantes.map((x) => h('small', { class: 'mut', style: 'display:block' }, 'ℹ ' + x)))),
           h('details', {}, h('summary', {}, 'Objections possibles (trames)'), M.objections.map((o) => h('div', {}, h('small', {}, '« ' + o.objection + ' » → ' + o.approche)))));
-        if (etat.reel && etat.reel.length) { const B = CC.bilanSoir({ jour: auj, plan: etat.plan, reel: etat.reel, journal: await lireMeta('charlieJournal', null) });
+        if (etat.reel && etat.reel.length) { const B = CC.bilanSoir({ jour: auj, plan: etat.plan, reel: etat.reel, journal: ODICOLOR_BACKUP.journalSansPrive(await lireMeta('charlieJournal', null)) });
           soir = h('details', { class: 'carte' }, h('summary', {}, 'Bilan du soir : prévu / réalisé'), h('small', { style: 'display:block' }, B.resultatsCommerciaux.visitesVues + ' vue(s), ' + B.resultatsCommerciaux.absents + ' absent(s) · devis et commandes : à saisir (non disponible)'),
             B.difficultes.map((d) => h('small', { style: 'display:block' }, '• ' + d)), B.relances.length ? h('small', { class: 'etiq' }, 'RELANCES À PRÉPARER') : null, B.relances.map((r) => h('small', { style: 'display:block' }, '• ' + (r.nom || '#' + r.garageId) + ' : ' + r.action)),
             B.ajustementsProposes.map((a) => h('small', { class: 'mut', style: 'display:block' }, '→ ' + a.message + ' (à valider)')), h('small', { class: 'mut', style: 'display:block' }, 'Journée suivante : ' + B.journeeSuivante)); }
       } catch (e) { /* aide à la décision : jamais bloquante */ }
     }
-    const lecons = T.enseignements(await lireMeta('charlieJournal', null)).slice(0, 5);
+    const lecons = T.enseignements(ODICOLOR_BACKUP.journalSansPrive(await lireMeta('charlieJournal', null))).slice(0, 5);
     const appris_ = lecons.length ? h('details', { class: 'carte' }, h('summary', {}, 'Ce que CHARLIE a appris (' + lecons.length + ')'), lecons.map((l) => h('div', { class: 'charlie-lg' }, h('small', {}, '• ' + l.message + ' (n=' + l.n + ', ' + l.confiance + ')'))), h('small', { class: 'mut' }, 'Propositions seulement : rien n’est modifié sans ton accord.')) : null;
     if (rendu !== generationRendu || pageEnPause || location.hash !== '#/charlie') return;
     // L'ancien bouton est resté utilisable pendant les lectures. Garder son arrêt jusqu'au remplacement, sans await.
     arreterDictee(); dicteeRapport = null;
     cablerDictee(zoneRapport, bDicter);
-    montrer('Ma tournée', encart, pastille, aConfirmer, entete, blocDialogue(), prop, attente, grille, zoneRapport, barre, liste, tot, bilan, matin, soir, objectif, appris_, reglages_, h('a', { class: 'btn sec', href: '#/tournee' }, 'Tournée habituelle (inchangée)'));
+    montrer('Ma tournée', encart, pastille, entete, blocDialogue(), blocProprietaire(), prop, attente, grille, zoneRapport, barre, liste, tot, bilan, matin, soir, objectif, appris_, reglages_, h('a', { class: 'btn sec', href: '#/tournee' }, 'Tournée habituelle (inchangée)'));
   }
   function bloc_proposition(etat, redessiner, occupe) {
     const p = etat.proposition;
-    if (p.erreur || !p.plan) return h('div', { class: 'carte erreur', role: 'alert' }, h('strong', {}, 'CHARLIE n’a pas pu optimiser : '), p.erreur || 'aucun résultat', h('br'), h('small', {}, 'Ta tournée habituelle et la feuille de Laurent restent utilisables.'), (p.exclus || []).length ? h('p', { class: 'mut' }, 'À corriger : ' + p.exclus.map((e) => (e.nom || 'garage #' + e.id) + ' (' + e.raison + ')').join(', ')) : null);
+    if (p.erreur || !p.plan) return h('div', { class: 'carte erreur', role: 'alert' }, h('strong', {}, 'CHARLIE n’a pas pu optimiser : '), p.erreur || 'aucun résultat', h('br'), h('small', {}, 'Ta tournée habituelle reste utilisable.'), (p.exclus || []).length ? h('p', { class: 'mut' }, 'À corriger : ' + p.exclus.map((e) => (e.nom || 'garage #' + e.id) + ' (' + e.raison + ')').join(', ')) : null);
     const auditKo = p.audit && !p.audit.ok, pl = p.plan, ecarts = pl.ecartsLaurent || [], mods = p.modifications || [];
     return h('div', { class: 'carte ' + (auditKo || p.statut === 'CONFLIT_A_RESOUDRE' ? 'alerte' : 'obj') },
       h('div', { class: 'elan-tete' }, h('strong', {}, p.evenement ? 'Nouvelle organisation proposée' : 'Proposition de CHARLIE'), h('span', { class: 'tag warn' }, 'À VALIDER')),
       auditKo ? h('p', {}, '⛔ Audit refusé : ' + p.audit.violations.map((v) => v.code).join(', ') + '. Rien n’est appliqué.') : null,
-      p.statut === 'CONFLIT_A_RESOUDRE' ? h('p', {}, '⚠ Une visite obligatoire de Laurent ne tient pas : ' + pl.nonPlanifies.filter((n) => n.obligatoire).map((n) => n.nom + ' (' + n.raison + ')').join(' ; ')) : null,
+      p.statut === 'CONFLIT_A_RESOUDRE' ? h('p', {}, '⚠ Une visite prévue localement ne tient pas : ' + pl.nonPlanifies.filter((n) => n.obligatoire).map((n) => n.nom + ' (' + n.raison + ')').join(' ; ')) : null,
       p.laurentInfo && p.laurentInfo.source ? h('small', { class: 'mut', style: 'display:block' }, 'Source : ' + p.laurentInfo.source) : null,
-      p.laurentInfo && p.laurentInfo.statut ? h('small', { class: 'mut', style: 'display:block' }, 'Feuille de Laurent : ' + ({ passages_prevus_non_confirmes: 'prévision (passages non confirmés)', rotation_a_confirmer: 'rotation de décembre à confirmer (prévision)' }[p.laurentInfo.statut] || p.laurentInfo.statut)) : null,
-      p.laurentInfo && (p.laurentInfo.alertes || []).map(a => h('small', { class: 'mut', style: 'display:block' }, a)),
-      h('p', { class: 'mut' }, pl.ordre.length + ' visite(s) · ' + pl.totaux.km + ' km · conduite ' + fmtMin(pl.totaux.conduiteMin) + ' · fin ' + (pl.ordre.length ? pl.ordre[pl.ordre.length - 1].fin : '—') + ' · moteur ' + pl.moteur + (pl.referenceLaurent && pl.referenceLaurent.faisable ? ' · ordre de Laurent : ' + pl.referenceLaurent.km + ' km' : pl.referenceLaurent ? ' · ordre de Laurent infaisable tel quel' : '')),
+      h('p', { class: 'mut' }, pl.ordre.length + ' visite(s) · ' + pl.totaux.km + ' km · conduite ' + fmtMin(pl.totaux.conduiteMin) + ' · fin ' + (pl.ordre.length ? pl.ordre[pl.ordre.length - 1].fin : '—') + ' · moteur ' + pl.moteur + (pl.referenceLaurent && pl.referenceLaurent.faisable ? ' · ordre du planning local : ' + pl.referenceLaurent.km + ' km' : pl.referenceLaurent ? ' · ordre du planning local infaisable tel quel' : '')),
       (pl.alertes || []).map((a) => h('small', { class: 'mut', style: 'display:block' }, 'ℹ ' + a)),
       pl.ordre.length ? h('details', {}, h('summary', {}, 'Visites proposées (' + pl.ordre.length + ')'),
-        h('ol', {}, pl.ordre.map(o => h('li', {}, h('strong', {}, o.debut + ' · ' + o.nom), o.laurent ? ' · Laurent' : ' · Ajout CHARLIE')))) : null,
+        h('ol', {}, pl.ordre.map(o => h('li', {}, h('strong', {}, o.debut + ' · ' + o.nom), o.laurent ? ' · Planning local' : ' · Ajout CHARLIE')))) : null,
 
-      ecarts.length || mods.length ? h('div', {}, h('small', { class: 'etiq' }, 'ÉCARTS À VALIDER'), ecarts.concat(mods).map((e) => h('div', {}, '• ' + libEcart(e)))) : h('p', { class: 'mut' }, 'Aucun écart avec la feuille de Laurent.'),
-      (p.scenarios || []).length ? h('details', { open: true }, h('summary', {}, h('strong', {}, 'Journée surchargée : ' + p.scenarios.length + ' scénario(s) à valider avec Laurent')),
-        h('small', { class: 'mut', style: 'display:block' }, 'Aucun n’est appliqué. La feuille de Laurent fait foi tant qu’il n’a pas donné son accord.'),
+      ecarts.length || mods.length ? h('div', {}, h('small', { class: 'etiq' }, 'ÉCARTS À VALIDER'), ecarts.concat(mods).map((e) => h('div', {}, '• ' + libEcart(e)))) : h('p', { class: 'mut' }, 'Aucun écart avec le planning du téléphone.'),
+      (p.scenarios || []).length ? h('details', { open: true }, h('summary', {}, h('strong', {}, 'Journée surchargée : ' + p.scenarios.length + ' scénario(s) à examiner')),
+        h('small', { class: 'mut', style: 'display:block' }, 'Aucun n’est appliqué. Le planning local reste inchangé tant que tu ne valides pas.'),
         p.scenarios.map((sc) => h('div', { class: 'charlie-lg' }, h('strong', {}, sc.titre), h('br'), h('small', {}, sc.resume && sc.resume.visites != null ? sc.resume.visites + ' visite(s) · ' + sc.resume.km + ' km · retour ' + (sc.resume.retour || '—') : (sc.resume && sc.resume.jour1 ? sc.resume.jour1.visites + ' visite(s) ce jour' : 'insuffisant')), (sc.modificationsLaurent || []).slice(0, 4).map((m) => h('small', { class: 'mut', style: 'display:block' }, '• ' + (m.nom ? m.nom + ' : ' : '') + m.detail)),
-          sc.plan && sc.id !== 'A_PROGRAMME_LAURENT' ? h('button', { class: 'btn sec', type: 'button', onclick: async () => { if (!confirm('Ce scénario modifie la feuille de Laurent :\n' + (sc.modificationsLaurent || []).map((m) => '• ' + m.detail).join('\n') + '\n\nContinuer seulement si Laurent est d’accord. La proposition devra encore être validée.')) return; etat.proposition.plan = sc.plan; etat.proposition.statut = sc.plan.statut; etat.proposition.scenarioChoisi = sc.id; delete etat.proposition.scenarios; memoriser({ type: 'ecart_laurent', jour: etat.jour, motif: sc.id, ecarts: (sc.modificationsLaurent || []).length }); await sauverEtat(etat); redessiner(); } }, 'Choisir ce scénario') : null))) : null,
+          sc.plan && sc.id !== 'A_PROGRAMME_LAURENT' ? h('button', { class: 'btn sec', type: 'button', onclick: async () => { if (!confirm('Ce scénario modifie le planning local :\n' + (sc.modificationsLaurent || []).map((m) => '• ' + m.detail).join('\n') + '\n\nLa proposition devra encore être validée.')) return; etat.proposition.plan = sc.plan; etat.proposition.statut = sc.plan.statut; etat.proposition.scenarioChoisi = sc.id; delete etat.proposition.scenarios; memoriser({ type: 'ecart_laurent', jour: etat.jour, motif: sc.id, ecarts: (sc.modificationsLaurent || []).length }); await sauverEtat(etat); redessiner(); } }, 'Choisir ce scénario') : null))) : null,
       (p.proches || []).length ? h('div', {}, h('small', { class: 'etiq' }, 'À PROXIMITÉ (vol d’oiseau)'), p.proches.map((x) => h('div', {}, '• ' + x.nom + ' · ' + x.distanceKm + ' km · score ' + x.score + ' (' + x.type.replace(/_/g, ' ') + ')'))) : null,
       h('details', {}, h('summary', {}, 'Détail des agents'), (p.trace || []).map((t) => h('div', {}, h('small', {}, t.agent + ' · ' + t.statut + ' · ' + t.resume)))),
       h('div', { class: 'actions' }, auditKo ? null : h('button', { class: 'btn gros vert', type: 'button', onclick: () => occupe(async () => { p.evenement ? await validerRecalcul(etat) : await valider(etat); toast('Tournée validée.'); }) }, '✔ VALIDER'),
         h('button', { class: 'btn sec', type: 'button', onclick: async () => { memoriser({ type: 'proposition_refusee', jour: etat.jour }); delete etat.proposition; await sauverEtat(etat); toast('Proposition refusée : programme inchangé.'); redessiner(); } }, 'Refuser')));
   }
-  const libEcart = (e) => ({ LAURENT_RETIRE: () => '⚠ Visite de Laurent non planifiable : ' + (e.nom || e.garageId), AJOUT_CHARLIE: () => 'Ajout CHARLIE : ' + (e.nom || e.garageId), ORDRE_MODIFIE: () => 'Ordre de Laurent modifié pour réduire les trajets',
+  const libEcart = (e) => ({ LAURENT_RETIRE: () => '⚠ Visite du planning local non planifiable : ' + (e.nom || e.garageId), AJOUT_CHARLIE: () => 'Ajout CHARLIE : ' + (e.nom || e.garageId), ORDRE_MODIFIE: () => 'Ordre du planning local modifié pour réduire les trajets',
     RETIRE: () => 'Retiré (' + e.raison + ') : #' + e.garageId, ABANDONNE: () => 'Abandonné, ne tient plus : #' + e.garageId, AJOUTE: () => 'Ajouté : #' + e.garageId, REORDONNE: () => 'Ordre des visites restantes modifié' }[e.code] || (() => e.code))();
   function bloc_bilan(etat) {
     const c = T.comparerPrevuReel(etat.plan, etat.reel);

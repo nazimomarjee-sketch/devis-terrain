@@ -13,7 +13,7 @@ before(async()=>{
   browser=await chromium.launch({executablePath:process.env.CHROMIUM || undefined, args:['--no-sandbox']});
 });
 after(async()=>{await browser?.close();server?.close()});
-test('Tournée V50 : origine et données conservées, Laurent, Waze, visite unique, hors ligne',async()=>{
+test('Tournée V50 : origine et données conservées, optimiseur local, Waze, visite unique, hors ligne',async()=>{
   const context=await browser.newContext({...devices['Galaxy S9+'],httpCredentials:{username,password,origin:url},
     timezoneId:'Europe/Paris',locale:'fr-FR',geolocation:{latitude:48.7263,longitude:2.2696},permissions:['geolocation']});
   try {
@@ -41,7 +41,7 @@ test('Tournée V50 : origine et données conservées, Laurent, Waze, visite uniq
     assert.ok(await page.locator('.charlie-b').evaluateAll(a=>a.every(b=>b.getBoundingClientRect().height>=60)));
     await page.getByRole('button',{name:/OPTIMISER/}).click();
     await page.getByText('Proposition de CHARLIE',{exact:false}).first().waitFor();
-    assert.ok(appels>=1);
+    assert.equal(appels,0,'optimiser ne lit jamais Airtable');
     await page.getByText('Visites proposées (2)',{exact:true}).click();
     assert.match(await page.locator('#app').innerText(),/Garage exact Test/);
     await page.getByRole('button',{name:'✔ VALIDER'}).click();
@@ -85,20 +85,50 @@ test('une tournée terrain existante n’est pas écrasée par une proposition V
     assert.equal(res.res[35001],'vu');assert.equal(res.charlie,undefined);
   } finally {await context.close();}
 });
-test('copie Laurent datée utilisée sur panne, jamais après un conflit officiel',async()=>{
+test('feuille Airtable en mémoire, effacée à la déconnexion et au passage hors ligne ou expiré, sans toucher à la copie ancienne',async()=>{
   const context=await browser.newContext({httpCredentials:{username,password,origin:url},timezoneId:'Europe/Paris'});
   try {
-    let code=200;
-    await context.route(url+'/api/tournee/laurent/'+date, route=>
-      route.fulfill({status:code,json:code===200?{date,zone:'91/92',garages:['Garage Test']}:{} }));
-    const page=await context.newPage();await page.clock.setFixedTime(new Date(date+'T08:30:00+01:00'));
+    let code=200, active=false, duree=20, lectures=0, finirSortie;
+    await context.route(url+'/auth/airtable/session', route=>route.fulfill({json:{disponible:true,active,secondesRestantes:active?duree:0}}));
+    await context.route(url+'/auth/airtable/logout', async route=>{
+      assert.equal(route.request().method(),'POST');await new Promise(ok=>{finirSortie=ok;});active=false;return route.fulfill({status:204});
+    });
+    await context.route(url+'/api/tournee/laurent/'+date, route=>{
+      lectures++;return route.fulfill({status:code,json:code===200?{date,zone:'91/92',garages:['GARAGE AIRTABLE CONFIDENTIEL - TEST']}:{} });
+    });
+    const page=await context.newPage();await page.clock.install({time:new Date(date+'T08:30:00+01:00')});
     await page.goto(url+'/#/charlie');await page.locator('.charlie-grille').waitFor();
-    await page.evaluate(async()=>putMany('clients',[{id:35001,nom:'Garage Test',ville:'Palaiseau',cp:'91120',priorite:'A',statutCrm:'client',visites:[],ent:{lat:48.7309,lng:2.2713}}]));
-    const preparer=()=>page.getByRole('button',{name:/OPTIMISER/}).click();
-    await preparer();await page.getByText('Source : Feuille de Laurent (serveur)',{exact:true}).waitFor();
-    code=503;await preparer();await page.getByText(/Source : Feuille de Laurent en cache · copie du .* âge : 0 min/).waitFor();
-    code=409;await preparer();await page.getByText(/Source : planning du téléphone \(plusieurs feuilles en conflit\)/).waitFor();
-    assert.equal(await page.evaluate(async d=>Object.hasOwn(await get('meta','charlieLaurentPrivee'),d),date),false);
-    code=503;await preparer();await page.getByText(/Source : planning du téléphone \(feuille de Laurent indisponible\)/).waitFor();
+    await page.evaluate(async d=>{
+      await putMany('clients',[{id:35001,nom:'Garage Test',ville:'Palaiseau',cp:'91120',priorite:'A',statutCrm:'client',visites:[],ent:{lat:48.7309,lng:2.2713}}]);
+      await put('meta',{[d]:{garages:['CACHE ANCIEN CONFIDENTIEL - TEST']}},'charlieLaurentPrivee');
+      await put('meta',{jour:d,proposition:{laurentInfo:{source:'Feuille de Laurent (serveur)',inconnus:[{nom:'PROPOSITION ANCIENNE CONFIDENTIELLE - TEST'}]}}},'charlieTournee');
+    },date);
+    await page.getByText('Connexion propriétaire et feuille de Laurent',{exact:true}).click();
+    await page.getByRole('link',{name:'Se connecter à Airtable'}).waitFor();
+    assert.equal(await page.getByRole('link',{name:'Se connecter à Airtable'}).getAttribute('href'),'/bureau/connexion');
+    assert.equal(lectures,0);
+    assert.doesNotMatch(await page.locator('#app').innerText(),/CACHE ANCIEN|PROPOSITION ANCIENNE/);
+    const verifier=()=>page.getByRole('button',{name:'Vérifier la connexion'}).click();
+    const afficher=()=>page.getByRole('button',{name:'Lire la feuille de Laurent'}).click();
+    const feuille=page.getByText('GARAGE AIRTABLE CONFIDENTIEL - TEST',{exact:true});
+    active=true;await verifier();await afficher();await feuille.waitFor();
+    await page.getByRole('button',{name:'Se déconnecter'}).click();
+    await page.getByText('Déconnexion en cours…',{exact:true}).waitFor();
+    assert.ok(await page.getByRole('button',{name:'Vérifier la connexion'}).isDisabled());
+    assert.equal(await page.getByRole('link',{name:'Se connecter à Airtable'}).count(),0);
+    await feuille.waitFor({state:'detached'});
+    for(let i=0;i<20&&!finirSortie;i++)await page.waitForTimeout(20);
+    assert.equal(typeof finirSortie,'function');finirSortie();
+    await page.getByText(/Déconnecté. Tes tournées locales/).waitFor();
+    assert.ok(await page.evaluate(async d=>Object.hasOwn(await get('meta','charlieLaurentPrivee'),d),date),'la copie d’origine n’est pas écrasée');
+    assert.doesNotMatch(JSON.stringify(await page.evaluate(()=>ODICOLOR_BACKUP.read(DB.db))),/GARAGE AIRTABLE CONFIDENTIEL/);
+    active=true;await verifier();await afficher();await feuille.waitFor();
+    await context.setOffline(true);
+    await feuille.waitFor({state:'detached'});
+    await context.setOffline(false);
+    duree=3;await verifier();await afficher();await feuille.waitFor();
+    await page.clock.fastForward(2500);await feuille.waitFor({state:'detached'});
+    duree=20;code=503;await verifier();await afficher();await page.getByText('Feuille momentanément indisponible.').waitFor();
+    assert.doesNotMatch(await page.locator('#app').innerText(),/CONFIDENTIEL/);
   } finally {await context.close();}
 });

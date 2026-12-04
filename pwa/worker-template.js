@@ -46,11 +46,16 @@ async function immutable(request,event){
   if(entry)return local(entry,event);
   return unavailable();
 }
+self.addEventListener('message',event=>{
+  if(event.data==='ODICOLOR_AUTH_V1' && event.ports[0])event.ports[0].postMessage('ODICOLOR_AUTH_V1');
+});
 self.addEventListener('fetch',event=>{
   const request=event.request,u=new URL(request.url);
   if(request.method!=='GET'||u.origin!==self.location.origin||!['http:','https:'].includes(u.protocol))return;
   // L'API protégée ne passe jamais par le shell ou le cache du service worker.
   if(u.pathname.startsWith(new URL('api/',self.registration.scope).pathname))return;
+  // Le callback d'authentification est une navigation réseau et ne doit jamais servir le shell.
+  if(u.pathname.startsWith(new URL('auth/',self.registration.scope).pathname))return;
   // Le Bureau est servi en ligne séparément du shell téléphone.
   if(!u.searchParams.has('odicolor') && (u.pathname===new URL('bureau',self.registration.scope).pathname || u.pathname.startsWith(new URL('bureau/',self.registration.scope).pathname)))return;
   if(request.mode==='navigate'){

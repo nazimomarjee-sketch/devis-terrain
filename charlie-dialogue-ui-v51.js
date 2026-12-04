@@ -1,10 +1,14 @@
 'use strict';
 (function (racine) {
-  function panneau({ h, lireLocal, actif, avantAudio = () => {}, voix = racine.CharlieDialogue.voixLocale(), fetcher }) {
+  function panneau({ h, lireLocal, actif, avantAudio = () => {}, voix = racine.CharlieDialogue.voixLocale(), lireAirtable }) {
     const D = racine.CharlieDialogue;
     let ouvert = false, chargement = false, qualification = null, verification = false, ecoute = false, lecture = false;
-    let derniere = '', controle = null, dialogue = creer(), lignes = [], generationAudio = 0;
-    function creer() { return D.creer({ lireLocal, briefing: signal => D.lireBriefing(fetcher, signal) }); }
+    let derniere = '', controle = null, dialogue = creer(), lignes = [], generationAudio = 0, dialoguePrive = false;
+    function creer() {
+      return D.creer({lireLocal, briefing: signal => lireAirtable ?
+        lireAirtable(signal, () => { dialoguePrive=true; }) : Promise.resolve(null)});
+    }
+    function purgerPrive() { if(dialoguePrive)fermer(false); }
 
     const champ = h('input', { id:'charlie-question', type:'text', maxlength:500, autocomplete:'off',
       placeholder:'Quel est mon prochain garage ?', autocapitalize:'sentences', spellcheck:false, enterkeyhint:'send' });
@@ -54,7 +58,7 @@
       interrompreAudio();
       if (fermeture) racine.speechSynthesis?.removeEventListener?.('voiceschanged', changeVoix);
       ecoute = lecture = chargement = false;
-      derniere = ''; champ.value = ''; lignes = []; fil.replaceChildren(); dialogue = creer();
+      dialoguePrive=false; derniere = ''; champ.value = ''; lignes = []; fil.replaceChildren(); dialogue = creer();
       if (fermeture) { ouvert = false; qualification = null; verification = false; }
       maj();
     }
@@ -121,7 +125,7 @@
       interrompreAudio();
     }
     maj();
-    return { zone, fermer, interrompreAudio, suspendre };
+    return { zone, fermer, interrompreAudio, suspendre, purgerPrive };
   }
   racine.CharlieDialogueUI = { panneau };
 })(window);

@@ -275,7 +275,38 @@ const ODICOLOR_BACKUP = (() => {
     fail('Type de sauvegarde inconnu.');
   }
 
+  // L'ancien prototype cachait une réponse fournisseur dans le meta. Ne pas la présenter
+  // ni la copier dans un nouvel export/restauration. Les plans validés et originaux restent conservés.
+  function tourneeSansPrive(etat) {
+    if (!object(etat) || !object(etat.proposition)) return etat;
+    const info=etat.proposition.laurentInfo;
+    if (!object(info) || (!/^feuille de laurent/i.test(String(info.source || '')) &&
+        !['inconnus','ambigus','repetitions','alertes'].some(k=>Array.isArray(info[k])&&info[k].length) &&
+        !info.zone && !info.statut)) return etat;
+    const {proposition,...locale}=etat;
+    return locale;
+  }
+  function journalSansPrive(journal) {
+    if (!object(journal)||!Array.isArray(journal.evenements)) return journal;
+    return {...journal,evenements:journal.evenements.filter(e=>!(e?.type==='note'&&/^Rapprochement confirmé *:/i.test(e.note||'')))};
+  }
+  function sansAirtablePrive(stores,profondeur=0) {
+    if(!object(stores))return stores;
+    if(profondeur>32)fail('Archives trop profondément imbriquées.');
+    const resultat={...stores};
+    if(Array.isArray(stores.meta))resultat.meta=stores.meta.flatMap(entree=>{
+      if(!Array.isArray(entree)||entree.length!==2)return [entree];
+      const [k,v]=entree;
+      if(['charlieLaurentPrivee','charlieLaurent','charlieAlias'].includes(k))return [];
+      return [[k,k==='charlieTournee'?tourneeSansPrive(v):k==='charlieJournal'?journalSansPrive(v):v]];
+    });
+    if(Array.isArray(stores[RECOVERY]))resultat[RECOVERY]=stores[RECOVERY].map(r=>object(r)&&object(r.stores)?
+      {...r,stores:sansAirtablePrive(r.stores,profondeur+1)}:r);
+    return resultat;
+  }
+
   async function encode(stores, options={}) {
+    stores=sansAirtablePrive(stores);
     let summary,warning='';
     try{summary=validateStores(stores)}catch(e){
       if(!options.recovery)throw e;
@@ -376,7 +407,7 @@ const ODICOLOR_BACKUP = (() => {
     const legacyFile=backup && backup.version===1;
     const normalized=legacyFile && !backup.stores ? legacy(backup) : backup;
     validate(normalized);
-    const incoming=normalized.stores;
+    const incoming=sansAirtablePrive(normalized.stores);
     return new Promise((resolve,reject)=>{
       let tx,problem;
       try {
@@ -440,11 +471,11 @@ const ODICOLOR_BACKUP = (() => {
 
   // JSON v1 réservé à l'outil PC existant ; ce n'est pas la sauvegarde complète.
   function pcExchange(stores) {
-    const m=new Map(stores.meta);
+    const m=new Map(sansAirtablePrive(stores).meta);
     return {appli:'devis-terrain',version:1,date:new Date().toISOString(),reglages:m.get('settings')||{},clients:stores.clients,devis:stores.devis,
       signalements:m.get('signalements')||[],point:m.get('point')||null,comparateur:m.get('comparateur')||null,
       appels:m.get('appels')||[],tournees:m.get('tournees')||{},pcActions:m.get('pcActions')||[]};
   }
-  return {schema,read,validate,validateStores,legacy,encode,encodeChiffre,estChiffre,decode,PHRASE_MIN,restore,createV47Copy,pcExchange,STORES,RECOVERY,MAX_FILE};
+  return {tourneeSansPrive,journalSansPrive,schema,read,validate,validateStores,legacy,encode,encodeChiffre,estChiffre,decode,PHRASE_MIN,restore,createV47Copy,pcExchange,STORES,RECOVERY,MAX_FILE};
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports=ODICOLOR_BACKUP;

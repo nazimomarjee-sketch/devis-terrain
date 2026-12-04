@@ -27,7 +27,9 @@ const ask=(page,texte)=>page.getByLabel('Ta question',{exact:true}).fill(texte)
 test('dialogue sur l’entrée protégée : contexte local, seule requête Airtable fixe, historique non persisté',async()=>{
   const context=await browser.newContext(options());
   try {
-    let briefing=0;
+    let briefing=0, active=true;
+    await context.route(url+'/auth/airtable/session',route=>route.fulfill({json:{disponible:true,active,secondesRestantes:active?120:0}}));
+    await context.route(url+'/auth/airtable/logout',route=>{active=false;return route.fulfill({status:204});});
     await context.route(url+'/api/charlie/briefing',route=>{
       briefing++;assert.equal(route.request().method(),'GET');assert.equal(route.request().postData(),null);
       assert.equal(new URL(route.request().url()).search,'');
@@ -43,7 +45,9 @@ test('dialogue sur l’entrée protégée : contexte local, seule requête Airta
     assert.equal(briefing,0);
     await ask(page,'Montre mon briefing Airtable');
     await page.getByText('Offre test 1 (Conquête) : Vérifier le tarif',{exact:false}).waitFor();assert.equal(briefing,1);
-    await page.getByRole('button',{name:'Effacer la conversation locale'}).click();
+    await page.getByText('Connexion propriétaire et feuille de Laurent',{exact:true}).click();
+    await page.getByRole('button',{name:'Se déconnecter'}).click();
+    await page.getByText(/Déconnecté. Tes tournées locales/).waitFor();
     assert.equal(await page.getByRole('log').innerText(),'');
     await ask(page,'Et son adresse ?');
     await page.getByText('De quel garage parles-tu ?', {exact:false}).waitFor();
