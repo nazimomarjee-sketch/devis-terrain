@@ -79,6 +79,13 @@ test('Samsung émulé : planning privé, consentement GPS, estimation, Waze, con
     assert.doesNotMatch(traces,/Garage [AB] Test|Revoir le devis|\/api\/tournee\/laurent/);
     await bloc.getByRole('button',{name:'Oublier le départ enregistré'}).click();
     assert.equal(await page.evaluate(()=>localStorage.getItem('odicolor.departLaurent.v1')),null);
-    assert.equal(getFeuille,2); assert.deepEqual(externe,[]); assert.deepEqual(errors,[]);
+    await demander('Ma tournée de Laurent jeudi prochain ?');
+    await page.getByRole('log').getByText(/Indique la date de la tournée de Laurent/).waitFor();
+    await demander('03/01/2026');
+    await page.getByRole('log').getByText(/Tournée de Laurent du 03\/01\/2026, secteur Secteur démo : 2 passages prévus.*Garage A Test/).waitFor();
+    await bloc.getByLabel('Date',{exact:true}).fill('2026-01-04');
+    await page.getByRole('log').getByRole('button',{name:'Ouvrir ma tournée avec Laurent',exact:true}).last().click();
+    assert.equal(await bloc.getByLabel('Date',{exact:true}).inputValue(),'2026-01-03');
+    assert.equal(getFeuille,3); assert.deepEqual(externe,[]); assert.deepEqual(errors,[]);
   } finally {await browser.close(); await new Promise(r=>server.close(r));}
 });

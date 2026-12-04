@@ -1,5 +1,5 @@
 {
-  "id": "2f21a1f2dbcfd74d851fc45a4b9ec6f9055bc849d65245b56eb1fc4c9a1464f9",
+  "id": "3559c2ee9ac6587c641016a0658ada3d23899b948188ef2c900a0749d3564dcb",
   "assets": [
     {
       "path": "accueil-v23.css",
@@ -99,11 +99,11 @@
     },
     {
       "path": "charlie-dialogue-ui-v51.js",
-      "sha256": "471232a1d0975432d5a1fdd7839d100c46667fd3511ea0ab10f0d6520864ea56"
+      "sha256": "f3899163423d2ed3ae6129e87f3e5b99a4a8bd196fa23c2d95d90f1d8a91537a"
     },
     {
       "path": "charlie-dialogue-v51.js",
-      "sha256": "1e903b4f6f249cf8e6b482645f28bf5c4abbe33a7203e502b093cb2386188f14"
+      "sha256": "5dec99ba4461d4cce9c669c0857ce6e097ae4cb17e09d53d202747de639ba102"
     },
     {
       "path": "charlie-laurent-v50.js",
@@ -127,7 +127,7 @@
     },
     {
       "path": "charlie-tournee-v50.js",
-      "sha256": "5d2a772f9b846599d199b5edc6ff73301db3e8fd5a6d11b0760c1c316e7d3e97"
+      "sha256": "f7709718155fee8bf780a3d6e025267b23903a2a482c8365381850560519418c"
     },
     {
       "path": "charlie-voix-pack-v53.js",
@@ -211,7 +211,7 @@
     },
     {
       "path": "index.html",
-      "sha256": "d1912141b08a365bddcb084f53a5de39584710670ea380acf9f3cd2d8a6c6629"
+      "sha256": "d8c99b7a295553d27573d24d72334e51803c52ba91c65c63591e6800a6366920"
     },
     {
       "path": "logo-96.png",
@@ -235,7 +235,7 @@
     },
     {
       "path": "offre-carsystem.js",
-      "sha256": "0a14dc0c2d3d3cd07951a76b176c8b51c1a78fae61b9aa0bcf1d96002cd7b4cc"
+      "sha256": "9d77a2ce4175287a0c3b1f204c9f0e6dd2fdf12c67f7f435a3cb81da73c4c1d1"
     },
     {
       "path": "parcours-garage-v30.css",
@@ -259,7 +259,7 @@
     },
     {
       "path": "pwa-client.js",
-      "sha256": "9fab47012e74e721a8d91084ba9b5a8d36d75f6e0915f2bde905eb934d269af6"
+      "sha256": "30fa6a7fa562b52e2f0171709ae48c5ba6cc8083e61eefa58ac145f208c78b7d"
     },
     {
       "path": "rappels-produits-v24.js",

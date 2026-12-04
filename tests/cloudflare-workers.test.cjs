@@ -303,3 +303,34 @@ test('Laurent : adresse privée réservée au propriétaire et au libellé exact
   const modifie=await f.requete(t,options({...bonne,nom:'Autre garage fictif'}));
   assert.equal(Object.hasOwn(await modifie.json(),'arrets'),false);
 });
+
+test('tarif de vente : lecture propriétaire seule, sans Airtable, projection exacte et aucun cache',async()=>{
+  const f=await fixture(), route='/api/carsystem/tarif';
+  const base={version:1,marque:'Carsystem',nature:'tarif_vente_ht',devise:'EUR',
+    source:{libelle:'Barème de vente fictif',confirmeLe:'2025-12-31'},
+    articles:[{reference:'CAR 01234',designation:'Produit fictif',unite:'pièce',
+      paliers:[{quantiteMin:1,puHtCentimes:100},{quantiteMin:5,puHtCentimes:75}]}]};
+  const conf=doc=>({vars:{ODICOLOR_TARIF_CARSYSTEM_PRIVE:JSON.stringify(doc)}});
+  for(const jwt of [null,await f.signer({email:'different@example.invalid'})]){
+    const r=await f.requete(route,{...conf(base),jwt});assert.equal(r.status,401);
+    assert.equal((await r.text()).includes('Produit fictif'),false);
+  }
+  assert.equal((await f.requete(route,{...conf(base),headers:{'Sec-Fetch-Site':'cross-site'}})).status,401);
+  assert.equal((await f.requete(route,{...conf(base),method:'POST'})).status,405);
+  assert.equal((await f.requete(route+'?devise=USD',conf(base))).status,404);
+  assert.equal((await f.requete(route)).status,503);
+  const a=base.articles[0];
+  for(const mauvais of [
+    {...base,nature:'tarif_achat'},
+    {...base,source:{...base.source,confirmeLe:'2026-02-01'}},
+    {...base,source:{...base.source,confirmeLe:'2025-12-02'}},
+    {...base,articles:[a,{...a,reference:'CAR01234'}]},
+    {...base,articles:[{...a,cost:'secret-cost'}]},
+    {...base,articles:[{...a,paliers:[a.paliers[0],{quantiteMin:5,puHtCentimes:150}]}]}
+  ]) {
+    const r=await f.requete(route,conf(mauvais));assert.equal(r.status,503);assert.equal((await r.text()).includes('Produit fictif'),false);
+  }
+  const r=await f.requete(route,conf(base));assert.equal(r.status,200);assert.equal(r.headers.get('Cache-Control'),'private, no-store');
+  assert.deepEqual(await r.json(),base);
+  assert.equal(f.appels.some(u=>u.origin==='https://api.airtable.com'),false);
+});

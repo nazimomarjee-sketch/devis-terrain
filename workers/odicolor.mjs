@@ -2,6 +2,7 @@ import packVoix from '../voix-src/pack.json' with {type:'json'};
 const ACTIFS_VOCAUX=new Set(Object.values(packVoix).map(e=>e.chemin));
 import planning from '../scripts/tournee-airtable.cjs';
 import portefeuille from '../scripts/portefeuille-airtable.cjs';
+import {CHEMIN_TARIF_CARSYSTEM,lireTarifCarsystem} from './carsystem-tarif.mjs';
 import {ajouterArretsVerifies} from './laurent-arrets.mjs';
 import {lireComptes,lirePhotos,routeComptes,routePhotos} from './photos-airtable.mjs';
 
@@ -105,6 +106,11 @@ export function construireWorker({transport=(...a)=>fetch(...a),maintenant=Date.
       if(session&&!url.search)return json({disponible:true,active:true,fournisseur:'cloudflare',
         secondesRestantes:Math.max(0,Math.min(2700,p.exp-Math.floor(maintenant()/1000)))});
       if(api&&!url.search){
+        if(path===CHEMIN_TARIF_CARSYSTEM){
+          const tarif=lireTarifCarsystem(env.ODICOLOR_TARIF_CARSYSTEM_PRIVE,maintenant());
+          return tarif&&temps(p,Math.floor(maintenant()/1000))?json(tarif):
+            json({erreur:'Tarif de vente validé indisponible.'},503);
+        }
         const date=AUJ.exec(path)?.[1];
         const photosAutorisees=env.ODICOLOR_AIRTABLE_PHOTOS_ACTIF==='oui';
         const comptesAutorises=(photosAutorisees||env.ODICOLOR_AIRTABLE_COMPTES_ACTIFS==='oui')&&/^tbl[A-Za-z0-9]{14}$/.test(env.ODICOLOR_AIRTABLE_COMPTES||'');

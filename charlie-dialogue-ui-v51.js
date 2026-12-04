@@ -1,13 +1,13 @@
 'use strict';
 (function (racine) {
-  function panneau({ h, lireLocal, actif, avantAudio = () => {}, voix = racine.CharlieDialogue.voixLocale(), lireAirtable, lirePortefeuille, lireMatin, ouvrirMatin }) {
+  function panneau({ h, lireLocal, actif, avantAudio = () => {}, voix = racine.CharlieDialogue.voixLocale(), lireAirtable, lirePortefeuille, lireMatin, lireLaurent, ouvrirMatin }) {
     const D = racine.CharlieDialogue;
     voix = racine.CharlieVoixPack?.controller(voix) || voix;
     let ouvert = false, chargement = false, qualification = null, verification = false, ecoute = false, lecture = false;
     let derniere = '', controle = null, dialogue = creer(), lignes = [], generationAudio = 0, dialoguePrive = false;
     function creer() {
       const prive=(fn,signal)=>fn?fn(signal,()=>{dialoguePrive=true;}):Promise.resolve(null);
-      return D.creer({lireLocal,briefing:signal=>prive(lireAirtable,signal),portefeuille:signal=>prive(lirePortefeuille,signal),matin:signal=>prive(lireMatin,signal)});
+      return D.creer({lireLocal,briefing:signal=>prive(lireAirtable,signal),portefeuille:signal=>prive(lirePortefeuille,signal),matin:signal=>prive(lireMatin,signal),laurent:(date,signal)=>prive((s,m)=>lireLaurent?.(date,s,m),signal)});
     }
     function purgerPrive() { if(dialoguePrive)fermer(false); }
 
@@ -81,7 +81,7 @@
         h('p', {}, l.texte),
         l.source ? h('small', { class:'mut' }, 'Source : ' + l.source) : null,
         l.garage ? h('a', { class:'btn sec charlie-dialogue-b', href:'#/client/'+l.garage }, 'Ouvrir cette fiche') : null,
-        l.matin && ouvrirMatin ? bouton('Ouvrir ma tournée avec Laurent', ouvrirMatin) : null
+        l.matin && ouvrirMatin ? bouton('Ouvrir ma tournée avec Laurent', ()=>ouvrirMatin(l.dateLaurent)) : null
       )));
     }
     async function demander(question) {

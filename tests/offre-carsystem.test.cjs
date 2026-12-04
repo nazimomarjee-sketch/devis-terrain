@@ -27,3 +27,20 @@ test('refuse coûts, catalogue PDF, montant ambigu, palier non trié et doublon 
   invalide(d=>{d.source.valideAu='2028-02-31';});
   invalide(d=>{d.articles[0].paliers[0].coutAchat=100;});
 });
+test('source serveur datée, pas de fausse expiration ni conversion entre unités ou références',()=>{
+  const d=doc();
+  d.source={libelle:'Document privé synthétique',confirmeLe:'2028-02-01'};
+  d.articles[0].reference='CAR 123456';
+  d.articles.push({...d.articles[0],reference:'CAR123456',unite:'Carton de test',paliers:[{quantiteMin:1,puHtCentimes:2400}]});
+  const t=verifier(d,true);
+  assert.equal(verifier(d),null,'un tarif serveur sans fin connue ne peut pas être importé comme fichier local');
+  assert.equal(calculer(t,'CAR 123456',12,'2028-01-31').etat,'tarif_indisponible');
+  assert.equal(calculer(t,'CAR 123456',12,'2028-03-02').etat,'tarif_indisponible');
+  assert.deepEqual(calculer(t,'CAR123456',12,'2028-02-29'),{etat:'unite_a_choisir',unites:['Boîte de test','Carton de test']});
+  assert.equal(calculer(t,'CAR123456',12,'2028-02-29','Boîte de test').totalHtCentimes,1332);
+  assert.equal(calculer(t,'CAR 123456',12,'2028-02-29','Carton de test').totalHtCentimes,28800);
+  assert.equal(calculer(t,'CAR-123456',12,'2028-02-29','Boîte de test').etat,'reference_absente');
+  assert.equal(calculer(t,'CAR123456',2,'2028-02-29','Boîte de test').etat,'palier_absent');
+  d.articles[1].unite='boîte de test';
+  assert.equal(verifier(d,true),null);
+});

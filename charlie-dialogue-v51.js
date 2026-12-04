@@ -85,11 +85,38 @@
   }
   const portefeuilleAPI = typeof module==='object'&&module.exports ?
     require('./charlie-portefeuille-v51.js') : racine.CharliePortefeuille;
-  function creer({ lireLocal, briefing = () => Promise.resolve(null), portefeuille = () => Promise.resolve(null), matin = () => Promise.resolve(null) }) {
-    let garageCourant = null, jourCourant = null, intention = null;
+  function creer({ lireLocal, briefing = () => Promise.resolve(null), portefeuille = () => Promise.resolve(null), matin = () => Promise.resolve(null), laurent = () => Promise.resolve(null) }) {
+    let garageCourant = null, jourCourant = null, intention = null, dateLaurentAttendue = false;
     async function demander(question, signal) {
       const q = clean(question, 500), n = norm(q).replace(/^(?:dis )?charlie(?: |$)/, '');
+      const dateRecue = dateLaurentAttendue && /^(?:charlie *[, ] *)?(?:(?:et +)?le +|et +)?(?:\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}(?:\/\d{4})?) *[?.!]*$/i.test(q);
+      dateLaurentAttendue = false;
       if (!n) return reponse(aide);
+      function demanderDate() {
+        dateLaurentAttendue = true;
+        return {...reponse('Indique la date de la tournée de Laurent, par exemple « 10/12/2026 ».'),matin:true};
+      }
+      async function lireLaurent(date) {
+        const r = await laurent(date, signal);
+        if (signal?.aborted) return null;
+        let texte = 'Je n’ai pas pu vérifier le planning de Laurent pour le ' + court(date) + '.';
+        if (r?.etat === 'absente') texte = 'Aucune tournée de Laurent n’est renseignée pour le ' + court(date) + '.';
+        if (r?.etat === 'conflit') texte = 'Plusieurs plannings de Laurent se contredisent pour le ' + court(date) + '. Je ne peux pas confirmer les passages.';
+        const f = r?.etat === 'ok' && r.feuille?.date === date ? r.feuille : null;
+        if (f) {
+          const g = elts(f.garages);
+          texte = 'Tournée de Laurent du ' + court(date) + (f.zone ? ', secteur ' + f.zone : '') +
+            ' : ' + g.length + ' passage' + (g.length === 1 ? ' prévu' : 's prévus') + ', pas des visites confirmées.' +
+            (g.length ? ' Premier garage dans l’ordre du planning : ' + g[0] + '.' : '');
+        }
+        return {...reponse(texte, f ? 'Feuille de Laurent · Airtable' : ''),matin:true,dateLaurent:date};
+      }
+      if (dateRecue) {
+        const d = lireJour(q, n, '');
+        if (!d.date) return demanderDate();
+        if (signal?.aborted) return null;
+        return lireLaurent(d.date);
+      }
       if (/\b(envoie|envoyer|annule|annuler|efface|effacer|supprime|supprimer|modifie|modifier|enregistre|enregistrer|declenche|appelle|commande le|passe commande|valide|valider)\b/.test(n))
         return reponse('Je ne fais que consulter dans cette conversation. Pour enregistrer une visite ou modifier la tournée, utilise les boutons de la tournée.');
       if (signal && signal.aborted) return null;
@@ -99,10 +126,20 @@
       // Seulement la demande autonome pour aujourd’hui : une date ou une tournée du téléphone reste traitée plus bas.
       const prochain = /^(?:(?:aujourd hui|ce matin) )?(?:(?:quel(?:le)? est|c est quoi|c est lequel|donne moi|montre moi) )?(?:mon|ma|le|la) prochain(?:e)? (?:garage|client|visite|arret)(?: (?:aujourd hui|ce matin))?$/.test(n)
         || /^(?:(?:quel (?:garage|client) (?:je vois|je visite) ensuite)|(?:je vais chez qui ensuite))(?: (?:aujourd hui|ce matin))?$/.test(n);
-      if (finit || commence || estMatin || prochain) {
+      const autreDomaine = /\b(?:ca|chiffre d affaires|factures?|avoirs?|facturation|portefeuille|relances?|rappels?|adresse|derniere visite)\b/.test(n);
+      const contexteTournee = /\b(?:tournee|planning|prochain(?:e)? (?:garage|client|arret))\b/.test(n)
+        && !/\b(?:sur ce telephone|du telephone|planning local|tournee locale)\b/.test(n) && !autreDomaine;
+      if (contexteTournee && /\blaurent\b/.test(n)) {
+        const d = lireJour(q, n, '');
+        if (d.date) return lireLaurent(d.date);
+        if (d.imprécise || d.invalide || /\d[/-]\d/.test(q)) return demanderDate();
+      }
+      if (!autreDomaine && (finit || commence || estMatin || prochain)) {
         // Les dates passées/futures se choisissent dans la vue, jamais à partir du briefing d’aujourd’hui.
         if (/\b(?:demain|hier|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\b/.test(n) || /\d[/-]\d/.test(q)) {
-          return {...reponse('Choisis la date dans « Ma tournée avec Laurent », puis appuie sur « Préparer ma tournée ». '),matin:true};
+          const d = lireJour(q, n, '');
+          if (d.date) return lireLaurent(d.date);
+          return demanderDate();
         }
         const s = await matin(signal);
         if (signal?.aborted) return null;
@@ -174,6 +211,7 @@
       if (signal && signal.aborted) return null;
       const d = lireJour(q, n, s.auj);
       if (d.invalide) return reponse('Cette date est invalide. Tu peux écrire, par exemple, « le 10/12/2026 ».');
+      if (d.imprécise && contexteTournee) return demanderDate();
       if (d.imprécise) return reponse('Indique la date, par exemple « le 10/12/2026 ». Je ne veux pas te donner des informations sur le mauvais jour.');
       const reference = garageNomme(n, s.clients);
       if (reference.ambigue) return reponse('Plusieurs fiches portent ce nom. Pour éviter une erreur, ouvre la fiche concernée ou précise un nom unique.');

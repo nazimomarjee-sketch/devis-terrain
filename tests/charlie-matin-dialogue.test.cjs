@@ -43,3 +43,32 @@ test('date explicite, jour relatif et jour imprécis ne demandent jamais le brie
   assert.match((await d.demander('Quel est mon prochain garage le 31/02/2026 ?')).texte,/date est invalide/);
   assert.match((await d.demander('Quel est mon prochain garage mercredi prochain ?')).texte,/Indique la date/);
 });
+
+
+test('date seule après clarification de la tournée Laurent, avec validation et reprise',async()=>{
+  const lus=[];
+  const d=D.creer({lireLocal:local,laurent:async date=>{
+    lus.push(date);return {etat:'ok',feuille:{date,zone:'Démo',garages:['Garage Test A','Garage Test B']}};
+  }});
+  assert.match((await d.demander('Ma tournée de Laurent jeudi prochain ?')).texte,/Indique la date de la tournée de Laurent/);
+  assert.match((await d.demander('31/02/2026')).texte,/Indique la date/);
+  assert.deepEqual(lus,[]);
+  const r=await d.demander('10/12/2026');
+  assert.match(r.texte,/secteur Démo.*2 passages prévus.*Garage Test A/);
+  assert.equal(r.dateLaurent,'2026-12-10'); assert.match(r.source,/Airtable/);
+  await d.demander('11/12/2026'); assert.deepEqual(lus,['2026-12-10']);
+});
+test('date donnée pour un autre sujet ne détourne jamais la conversation vers Laurent',async()=>{
+  const d=D.creer({lireLocal:local,laurent:async()=>{throw new Error('Détournement daté !');}});
+  assert.doesNotMatch((await d.demander('10/12/2026')).texte,/Tournée de Laurent du/);
+  await d.demander('Quel est mon prochain garage mercredi prochain ?');
+  await d.demander('Mes factures du 10/12/2026 ?');
+  await d.demander('10/12/2026');
+  await d.demander('Dernière visite jeudi prochain ?');
+  assert.doesNotMatch((await d.demander('10/12/2026')).texte,/Tournée de Laurent du/);
+});
+test('aucune tournée et connexion absente ne sont pas confondues',async()=>{
+  const d=D.creer({lireLocal:local,laurent:async date=>date.endsWith('-10')?{etat:'absente'}:null});
+  assert.match((await d.demander('Tournée de Laurent le 10/12/2026')).texte,/Aucune tournée/);
+  assert.match((await d.demander('Tournée de Laurent le 11/12/2026')).texte,/pas pu vérifier/);
+});

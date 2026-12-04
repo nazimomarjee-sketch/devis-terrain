@@ -316,7 +316,14 @@ if (typeof module === 'object' && module.exports) module.exports = CharlieMatin;
         if(b&&!signal.aborted)marquer();
         return b;
       },
-      ouvrirMatin:()=>briefingMatin?.ouvrir(),
+      ouvrirMatin:(date)=>briefingMatin?.ouvrir(date),
+      lireLaurent:async(date,signal,marquer)=>{
+        blocProprietaire();
+        const r=await donneesPrivees?.lancer(s=>CharlieLaurent.lire(date,fetch,s),signal);
+        if (r?.etat==='acces_refuse') donneesPrivees.couper('Session propriétaire expirée ou accès refusé.');
+        if (r && !signal?.aborted) marquer();
+        return r;
+      },
       lireMatin:async(signal,marquer)=>{
         if (!briefingMatin?.resume() || signal?.aborted) return null;
         const r = await donneesPrivees?.lancer(s=>s.aborted?null:briefingMatin?.resume(),signal);
@@ -456,7 +463,8 @@ if (typeof module === 'object' && module.exports) module.exports = CharlieMatin;
       resultat.replaceChildren(...infos);
     }
     etatBoutons();
-    briefingMatin={zone,resume,couper:()=>effacer(true),ouvrir:()=>{
+    briefingMatin={zone,resume,couper:()=>effacer(true),ouvrir:(date)=>{
+      if (date && date!==jour.value) { jour.value=date; effacer(); }
       zone.scrollIntoView({block:'start'}); lire.focus({preventScroll:true});
     }};
     return zone;
