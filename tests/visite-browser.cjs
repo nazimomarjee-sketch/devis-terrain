@@ -56,12 +56,20 @@ test('depuis la tournée : le garage est marqué traité et « Garage suivant »
   assert.deepEqual(errs,[]);await context.close();
 });
 test('hors ligne : la visite s’enregistre et survit au rechargement',async()=>{
-  const {context,page,errs}=await ouvrir();
+  const {context,page:premierEcran,errs}=await ouvrir();
   try {
-    // Le premier écran n’est pas encore contrôlé : attendre le cache complet, puis le rouvrir.
-    await page.waitForFunction(()=>navigator.serviceWorker.getRegistration().then(r=>r?.active?.state==='activated'));
-    await page.reload();
-    await page.waitForFunction(()=>navigator.serviceWorker.controller?.state==='activated');
+    // Le worker ne revendique pas l'écran déjà ouvert. Ouvrir un nouvel écran dans
+    // le même profil, où le cache PWA et IndexedDB restent disponibles.
+    await premierEcran.evaluate(()=>new Promise((resolve,reject)=>{
+      const timer=setTimeout(()=>reject(new Error('Cache hors ligne non activé avant le test.')),12000);
+      navigator.serviceWorker.ready.then(()=>{clearTimeout(timer);resolve();},reject);
+    }));
+    await premierEcran.close();
+    const page=await context.newPage();
+    page.on('pageerror',e=>errs.push(e.message));
+    await page.route(u=>!u.href.startsWith(origin),r=>r.abort());
+    await page.goto(origin+'/#/reglages');
+    await page.waitForFunction(()=>navigator.serviceWorker.controller!==null);
     await page.getByRole('button',{name:'Télécharger une sauvegarde chiffrée',exact:true}).waitFor();
     await context.setOffline(true);
     await page.waitForFunction(()=>!navigator.onLine);
