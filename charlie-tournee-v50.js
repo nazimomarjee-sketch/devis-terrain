@@ -4,6 +4,97 @@
  * Une seule source de données : IndexedDB (meta.charlieTournee) + clients/tournées existants de l'application.
  * Visites et notes restent sur le téléphone. La feuille de Laurent est lue sur la même origine.
  */
+
+/* Briefing Laurent : calcul éphémère, sans requête d'itinéraire ni réutilisation de la tournée locale. */
+const CharlieMatin = (() => {
+  function point(p) {
+    return p && Number.isFinite(p.lat) && Number.isFinite(p.lng) &&
+      Math.abs(p.lat) <= 90 && Math.abs(p.lng) <= 180 && !(p.lat === 0 && p.lng === 0)
+      ? { lat:p.lat, lng:p.lng } : null;
+  }
+  function minutes(s) {
+    return typeof s === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(s) ?
+      Number(s.slice(0, 2)) * 60 + Number(s.slice(3)) : null;
+  }
+  function heure(m) {
+    return String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0') +
+      (m >= 1440 ? ' le lendemain' : '');
+  }
+  function adresseVerifiee(a) {
+    return typeof a.adresse === 'string' && a.adresse.trim() &&
+      typeof a.codePostal === 'string' && /^\d{5}$/.test(a.codePostal) &&
+      typeof a.ville === 'string' && a.ville.trim() ?
+      [a.adresse.trim(), a.codePostal, a.ville.trim()].join(', ') : '';
+  }
+  function waze(a) {
+    if (!a?.adresse) return null;
+    return 'https://waze.com/ul?navigate=yes&q=' + encodeURIComponent(a.adresse);
+  }
+  function km(a, b) {
+    const rad = n => n * Math.PI / 180;
+    const h = Math.sin(rad(b.lat - a.lat) / 2) ** 2 + Math.cos(rad(a.lat)) *
+      Math.cos(rad(b.lat)) * Math.sin(rad(b.lng - a.lng) / 2) ** 2;
+    return 6371 * 2 * Math.asin(Math.sqrt(Math.min(1, h))) * 1.35;
+  }
+  function calculer(feuille, options = {}) {
+    const depart = point(options.depart), retour = point(options.retour);
+    const departMin = minutes(options.heure);
+    const visite = options.visite, pause = options.pause;
+    const horaires = Number.isInteger(visite) && visite >= 5 && visite <= 180 &&
+      Number.isInteger(pause) && pause >= 0 && pause <= 180;
+    const rows = new Map(), missing = [];
+    feuille.garages.forEach((nom, i) => {
+      const row = feuille.arrets?.[i];
+      const position = row?.nom === nom ? point(row) : null;
+      const adresse = row?.nom === nom ? adresseVerifiee(row) : '';
+      const action = row?.nom === nom && typeof row.action === 'string' ? row.action.trim() : '';
+      const heure = Object.hasOwn(feuille.heures || {}, nom) ? minutes(feuille.heures[nom]) : null;
+      rows.set(i, {nom, position, adresse, action, heure, rangLaurent:i + 1});
+      if (!position) missing.push(i);
+    });
+    const result = { ordre:[...rows.values()], incomplets:missing.length, estime:null, optimise:false };
+    if (!result.ordre.length || !depart || departMin === null || missing.length || !horaires) return result;
+    const trajet = (a,b) => Math.ceil(km(a,b) * 60 / 40);
+    function evaluer(ordre) {
+      let horloge = departMin, conduite = 0, distance = 0, attente = 0, pauseFaite = pause === 0, dernier = depart;
+      const lignes = ordre.map(etape => {
+        if (!pauseFaite && horloge >= 12*60) { horloge += pause; pauseFaite = true; }
+        const t = trajet(dernier, etape.position);
+        horloge += t; conduite += t; distance += km(dernier, etape.position); dernier = etape.position;
+        const arrivee = horloge;
+        const retard = etape.heure !== null && etape.heure < arrivee;
+        if (etape.heure !== null && etape.heure > arrivee) { attente += etape.heure - arrivee; horloge = etape.heure; }
+        const debut = horloge;
+        horloge += visite;
+        return { ...etape, arrivee, debut, fin:horloge, trajet:t, retard };
+      });
+      const kmRetour = retour ? km(dernier, retour) : null;
+      return { lignes, km:Math.round(distance), conduite, fin:horloge, attente, kmRetour: kmRetour === null ? null : Math.round(kmRetour),
+        retour:retour ? horloge + trajet(dernier, retour) : null, pauseAppliquee:pauseFaite ? pause : 0 };
+    }
+    const original = evaluer(result.ordre);
+    let meilleure = original;
+    // Un horaire Laurent (même indicatif) protège l’ordre proposé par Laurent.
+    if (!result.ordre.some(row => row.heure !== null)) {
+      let courant = depart;
+      const restants = [...result.ordre], candidat = [];
+      while (restants.length) {
+        let j = 0;
+        for (let i=1;i<restants.length;i++) if (km(courant,restants[i].position)<km(courant,restants[j].position)) j=i;
+        const [prochain] = restants.splice(j,1); candidat.push(prochain); courant=prochain.position;
+      }
+      const alternatif = evaluer(candidat);
+      if ((retour ? alternatif.retour : alternatif.fin) < (retour ? original.retour : original.fin)) meilleure=alternatif;
+    }
+    result.estime = meilleure;
+    result.optimise = meilleure !== original;
+    result.ordre = meilleure.lignes;
+    return result;
+  }
+  return {point, minutes, heure, waze, calculer};
+})();
+if (typeof module === 'object' && module.exports) module.exports = CharlieMatin;
+
 (function () {
   if (typeof TourneeOpt === 'undefined' || typeof h !== 'function' || typeof montrer !== 'function') return;
   const T = TourneeOpt;
@@ -209,7 +300,7 @@
   function blocProprietaire() {
     if(typeof CharliePrive==='undefined')return null;
     if(!donneesPrivees)donneesPrivees=CharliePrive.panneau({h,actif:audioActif,aujourdhui:()=>jourLocal(new Date()),
-      effacerDialogue:()=>dialogueUi?.purgerPrive()});
+      effacerDialogue:()=>{ dialogueUi?.purgerPrive(); briefingMatin?.couper(); }});
     return donneesPrivees.zone;
   }
   function blocDialogue() {
@@ -225,6 +316,13 @@
         if(b&&!signal.aborted)marquer();
         return b;
       },
+      ouvrirMatin:()=>briefingMatin?.ouvrir(),
+      lireMatin:async(signal,marquer)=>{
+        if (!briefingMatin?.resume() || signal?.aborted) return null;
+        const r = await donneesPrivees?.lancer(s=>s.aborted?null:briefingMatin?.resume(),signal);
+        if (r && !signal?.aborted) marquer();
+        return r;
+      },
       lireLocal:async () => {
         const [clients, tournee, tournees, factures] = await Promise.all([getAll('clients'), chargerEtat(), lireTournees(), lireMeta('caFacture', null)]);
         return { auj:jourLocal(new Date()), clients, tournee, tournees,
@@ -232,6 +330,138 @@
       } });
     return dialogueUi.zone;
   }
+
+  let briefingMatin;
+  function blocBriefingMatin() {
+    if (typeof CharlieLaurent === 'undefined' || typeof CharliePrive === 'undefined') return null;
+    if (briefingMatin) return briefingMatin.zone;
+    const cle = 'odicolor.departLaurent.v1';
+    const local = {
+      lire() { try { return CharlieMatin.point(JSON.parse(localStorage.getItem(cle))); } catch (_) { return null; } },
+      ecrire(v) { try { localStorage.setItem(cle, JSON.stringify(v)); return true; } catch (_) { return false; } },
+      effacer() { try { localStorage.removeItem(cle); return true; } catch (_) { return false; } }
+    };
+    let controle, depart = null, origine = '', feuille = null, selection = 0;
+    const entree = (titre, champ) => h('label',{},titre,champ);
+    const jour = h('input',{type:'date',value:jourLocal(new Date()),onchange:()=>effacer()});
+    const maintenant = new Date();
+    const heure = h('input',{type:'time',value:CharlieMatin.heure(maintenant.getHours()*60+maintenant.getMinutes()),onchange:afficher});
+    const duree = h('input',{type:'number',min:'5',max:'180',value:'30',onchange:afficher});
+    const pause = h('input',{type:'number',min:'0',max:'180',value:'30',onchange:afficher});
+    const revenir = h('input',{type:'checkbox',onchange:afficher});
+    const pos = h('p',{class:'mut',role:'status'},'Aucun point de départ choisi.');
+    const resultat = h('div',{'aria-live':'polite'});
+    const action = (texte, fn) => h('button',{type:'button',class:'btn sec',onclick:fn},texte);
+    const lire = action('Préparer ma tournée',charger);
+    const utiliser = action('Utiliser mon départ enregistré',()=>{
+      const point = local.lire();
+      if (point) choisir(point,'Départ enregistré sur ce téléphone (pas ta position actuelle).');
+    });
+    const oublier = action('Oublier le départ enregistré',()=>{
+      if (!local.effacer()) { pos.textContent='Suppression impossible sur ce téléphone.'; return; }
+      if (origine.startsWith('Départ enregistré')) choisir(null,'Aucun point de départ choisi.');
+      else { pos.textContent='Départ enregistré supprimé de ce téléphone.'; etatBoutons(); }
+    });
+    const sauver = action('Mémoriser ce départ ici',()=>{
+      if (origine.startsWith('Position GPS') && depart && local.ecrire(depart)) {
+        pos.textContent=origine+' Départ également enregistré sur ce téléphone.';
+        etatBoutons();
+      } else pos.textContent='Ce départ n’a pas pu être enregistré.';
+    });
+    const gps = action('Utiliser ma position actuelle',()=>{
+      const g = ++selection;
+      pos.textContent='Recherche de la position actuelle…';
+      const recu = (p) => {
+        if (g!==selection || !audioActif()) return;
+        const point = p && p.accuracy <= 100 && CharlieMatin.point({lat:p.latitude,lng:p.longitude});
+        if (!point) { choisir(null,'Position actuelle indisponible ou trop imprécise. Réessaie ou choisis un départ enregistré.'); return; }
+        choisir(point,'Position GPS relevée à '+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+'.');
+      };
+      if (!navigator.geolocation) { recu(null); return; }
+      navigator.geolocation.getCurrentPosition(p=>recu(p.coords),()=>recu(null),{enableHighAccuracy:true,timeout:12000,maximumAge:0});
+    });
+    const zone = h('section',{class:'carte charlie-briefing-matin'},h('h2',{},'Ma tournée avec Laurent'),
+      entree('Date',jour), entree('Heure de départ',heure), lire, pos,
+      h('div',{class:'charlie-dialogue-actions'},gps,utiliser,sauver,oublier),
+      h('details',{},h('summary',{},'Réglages des estimations'),entree('Minutes par visite (hypothèse)',duree),entree('Pause à partir de midi (minutes)',pause),
+        entree('Estimer aussi le retour au point de départ',revenir)),resultat);
+    function etatBoutons() {
+      const a = !!local.lire();
+      utiliser.hidden=oublier.hidden=!a;
+      sauver.hidden=!depart||!origine.startsWith('Position GPS');
+    }
+    function choisir(p, message) {
+      ++selection; depart=p; origine=message; pos.textContent=message; etatBoutons(); afficher();
+    }
+    function effacer(prive=false) {
+      controle?.abort(); controle=null; feuille=null; lire.disabled=false; resultat.replaceChildren();
+      if (prive===true) choisir(null,'Aucun point de départ choisi.');
+    }
+    async function charger() {
+      effacer();
+      const c = new AbortController(); controle=c; lire.disabled=true;
+      resultat.append(h('p',{},'Lecture du planning de Laurent…'));
+      try {
+        blocProprietaire();
+        const r = await donneesPrivees?.lancer(s=>CharlieLaurent.lire(jour.value,fetch,s),c.signal);
+        if(c.signal.aborted||controle!==c||!audioActif()) return;
+        if (r?.etat==='acces_refuse') donneesPrivees.couper('Session propriétaire expirée ou accès refusé.');
+        if(r?.etat!=='ok') {
+          resultat.replaceChildren(h('p',{},({absente:'Pas de feuille de Laurent pour cette date.',conflit:'Plusieurs feuilles de Laurent pour cette date.'})[r?.etat]||'Planning privé indisponible. Vérifie la connexion propriétaire ci-dessous.'));
+          return;
+        }
+        feuille=r.feuille; afficher();
+      } catch (_) {
+        if(!c.signal.aborted) resultat.replaceChildren(h('p',{},'Impossible de lire le planning de Laurent.'));
+      } finally { if(controle===c) lire.disabled=false; }
+    }
+    const calculer = () => CharlieMatin.calculer(feuille,{depart,retour:revenir.checked?depart:null,heure:heure.value,
+        visite:duree.valueAsNumber,pause:pause.valueAsNumber});
+    function resume() {
+      if (!audioActif() || !feuille || feuille.date !== jourLocal(new Date())) return null;
+      const b=calculer(), premier=b.ordre[0];
+      // Jamais l’adresse ni les coordonnées : uniquement ce qui est indiqué à l’écran.
+      return {date:feuille.date,zone:feuille.zone,total:b.ordre.length,nom:premier?.nom,action:premier?.action,
+        optimise:b.optimise,fin:b.estime?CharlieMatin.heure(b.estime.fin):null};
+    }
+    function afficher() {
+      if (!feuille) return;
+      const b=calculer();
+      const a=b.ordre[0], e=b.estime;
+      const infos = [h('p',{},'Planning Laurent · '+feuille.date+(feuille.zone?' · Secteur '+feuille.zone:'')+
+        ' · '+b.ordre.length+' passage'+(b.ordre.length===1?'':'s')+' prévu'+(b.ordre.length===1?'':'s')+'.')];
+      if(a) {
+        const premier = b.optimise?'Premier garage recommandé selon l’estimation locale : ':
+          e?'Commence par le premier garage du planning : ':'Premier garage prévu par Laurent (ordre non optimisé) : ';
+        infos.push(h('p',{},h('strong',{},premier),a.nom),
+          h('p',{},'Action sur place : '+(a.action||'aucune action renseignée.')));
+      }
+      if (!depart && a) infos.push(h('p',{class:'mut'},'Choisis ton départ. Aucun centre-ville ni ancien GPS n’est utilisé par défaut.'));
+      if (b.incomplets) infos.push(h('p',{class:'mut'},b.incomplets+' arrêt(s) sans position vérifiée : pas de calcul du trajet complet ni d’heure de fin.'));
+      if (e) infos.push(h('p',{},h('strong',{},'ESTIMATION, sans trafic Waze. '),'Conduite : '+fmtMin(e.conduite)+' · '+e.km+' km estimés · fin de la dernière visite : '+CharlieMatin.heure(e.fin)+
+        (e.retour===null?' · retour non calculé.':' · retour au départ : '+CharlieMatin.heure(e.retour)+' (+ '+e.kmRetour+' km estimés).')),
+        h('small',{class:'mut'},'Modèle indicatif : distance à vol d’oiseau × 1,35 à 40 km/h, visites et pause estimées. Waze calcule la navigation réelle à l’ouverture.'));
+      if (a) infos.push(h('h3',{},b.optimise?'Ordre proposé par CHARLIE':'Ordre du planning de Laurent'),h('ol',{},b.ordre.map(o=>{
+        const url=CharlieMatin.waze(o);
+        return h('li',{},h('strong',{},o.nom),o.heure===null?'':' · prévu '+CharlieMatin.heure(o.heure),
+          b.optimise?' · rang '+o.rangLaurent+' chez Laurent':'',
+          e?' · arrivée estimée '+CharlieMatin.heure(o.arrivee)+(o.retard?' (après l’heure prévue)':''):'',
+          e&&o.debut>o.arrivee?' · début de visite estimé '+CharlieMatin.heure(o.debut):'',
+          o.adresse?h('p',{class:'mut'},o.adresse):h('p',{class:'mut'},'Adresse non vérifiée.'),
+          url?h('a',{class:'btn sec',href:url,target:'_blank',rel:'noopener noreferrer'},'Ouvrir dans Waze'):null);
+      })));
+      if (b.optimise) infos.push(h('details',{},h('summary',{},'Voir l’ordre d’origine de Laurent'),
+        h('ol',{},feuille.garages.map(n=>h('li',{},n)))));
+      for(const alerte of feuille.alertes || []) infos.push(h('p',{class:'mut'},alerte));
+      resultat.replaceChildren(...infos);
+    }
+    etatBoutons();
+    briefingMatin={zone,resume,couper:()=>effacer(true),ouvrir:()=>{
+      zone.scrollIntoView({block:'start'}); lire.focus({preventScroll:true});
+    }};
+    return zone;
+  }
+
   const navWaze = o => o && o.posQualite === 'gps' ? T.lienNavigation(o.pos, 'waze') : null;
   async function pageCharlie() {
     const rendu = ++generationRendu;
@@ -337,7 +567,7 @@
     // L'ancien bouton est resté utilisable pendant les lectures. Garder son arrêt jusqu'au remplacement, sans await.
     arreterDictee(); dicteeRapport = null;
     cablerDictee(zoneRapport, bDicter);
-    montrer('Ma tournée', encart, pastille, entete, blocDialogue(), blocProprietaire(), prop, attente, grille, zoneRapport, barre, liste, tot, bilan, matin, soir, objectif, appris_, reglages_, h('a', { class: 'btn sec', href: '#/tournee' }, 'Tournée habituelle (inchangée)'));
+    montrer('Ma tournée', encart, pastille, entete, blocBriefingMatin(), blocDialogue(), blocProprietaire(), prop, attente, grille, zoneRapport, barre, liste, tot, bilan, matin, soir, objectif, appris_, reglages_, h('a', { class: 'btn sec', href: '#/tournee' }, 'Tournée habituelle (inchangée)'));
   }
   function bloc_proposition(etat, redessiner, occupe) {
     const p = etat.proposition;

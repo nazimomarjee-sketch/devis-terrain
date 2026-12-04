@@ -14,7 +14,7 @@
   const elts = v => Array.isArray(v) ? v : [];
   const hms = v => typeof v === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(v) ? v : '';
   const id = v => /^\d+$/.test(String(v)) && Number.isSafeInteger(Number(v)) && Number(v) > 0 ? Number(v) : null;
-  const aide = 'Je peux lire ta tournée, les adresses et visites de tes garages, tes relances, ton chiffre facturé, le portefeuille et le briefing Airtable. Exemple : « Quel est mon prochain garage ? »';
+  const aide = 'Je peux lire ta tournée, les adresses et visites de tes garages, tes relances, ton chiffre facturé, le portefeuille et le briefing Airtable. Exemple : « Mon briefing de ce matin »';
   function lireJour(question, n, auj) {
     const m = question.match(/\b(\d{4}-\d{2}-\d{2})\b|\b(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?\b/);
     if (m) {
@@ -85,7 +85,7 @@
   }
   const portefeuilleAPI = typeof module==='object'&&module.exports ?
     require('./charlie-portefeuille-v51.js') : racine.CharliePortefeuille;
-  function creer({ lireLocal, briefing = () => Promise.resolve(null), portefeuille = () => Promise.resolve(null) }) {
+  function creer({ lireLocal, briefing = () => Promise.resolve(null), portefeuille = () => Promise.resolve(null), matin = () => Promise.resolve(null) }) {
     let garageCourant = null, jourCourant = null, intention = null;
     async function demander(question, signal) {
       const q = clean(question, 500), n = norm(q).replace(/^(?:dis )?charlie(?: |$)/, '');
@@ -93,17 +93,59 @@
       if (/\b(envoie|envoyer|annule|annuler|efface|effacer|supprime|supprimer|modifie|modifier|enregistre|enregistrer|declenche|appelle|commande le|passe commande|valide|valider)\b/.test(n))
         return reponse('Je ne fais que consulter dans cette conversation. Pour enregistrer une visite ou modifier la tournée, utilise les boutons de la tournée.');
       if (signal && signal.aborted) return null;
+      const finit = /\b(?:a (?:quelle|quel) heure (?:est ce que )?(?:je|j) (?:vais )?(?:termine|terminer|finis|finir)|heure de fin de (?:ma|la) tournee)\b/.test(n);
+      const commence = /\b(?:par (?:qui|quel garage) (?:est ce que )?je (?:vais )?(?:commence|commencer)|qui (?:je vois|voir) en premier|quel est mon premier (?:garage|client))\b/.test(n);
+      const estMatin = /\bbriefing (?:de |pour )?(?:ce |du )?matin\b|\b(?:ma|la) tournee (?:de )?(?:ce|du) matin\b/.test(n);
+      if (finit || commence || estMatin) {
+        // Les dates passées/futures se choisissent dans la vue, jamais à partir du briefing d’aujourd’hui.
+        if (/\b(?:demain|hier|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\b/.test(n) || /\d[/-]\d/.test(q)) {
+          return {...reponse('Choisis la date dans « Ma tournée avec Laurent », puis appuie sur « Préparer ma tournée ». '),matin:true};
+        }
+        const s = await matin(signal);
+        if (signal?.aborted) return null;
+        const ouvrir = 'Dans « Ma tournée avec Laurent », choisis ton départ puis « Préparer ma tournée ».';
+        if (!s) return {...reponse(ouvrir),matin:true};
+        const date = ' aujourd’hui (' + court(s.date) + ')';
+        const fin = s.fin ? 'Fin estimée de la dernière visite à ' + s.fin + ', sans trafic Waze.' :
+          'Pas d’heure de fin estimée : il faut un point de départ choisi et des positions vérifiées pour les arrêts.';
+        const premier = s.nom ? (s.optimise ? 'Premier garage recommandé selon l’estimation locale : ' :
+          'Premier garage dans le planning de Laurent (pas un ordre optimisé) : ') + s.nom + '.' : 'Aucun arrêt prévu.';
+        const action = s.nom ? ' Action sur place : ' + (s.action || 'aucune action renseignée.') : '';
+        const texte = finit ? fin : commence ? premier + action :
+          'Tournée' + date + (s.zone ? ', secteur ' + s.zone : '') + ' : ' + s.total + ' arrêt(s). ' + premier + action + ' ' + fin;
+        return {...reponse(texte, 'Ma tournée avec Laurent · ' + court(s.date)),matin:true};
+      }
       const motsPortefeuille=/\bportefeuille\b/.test(n);
+      const motsCA=/\b(?:ca|chiffre d affaires|chiffre facture)\b/.test(n);
+      const facturationExplicite=/\b(?:factures?|facturation|avoirs?|pieces ebp)\b/.test(n);
+      const semaine=/\b(?:s\d{1,2}|semaines?|hebdomadaire)\b/.test(n);
       const suiviPortefeuille=intention==='portefeuille'&&/^(?:et )?(?:(?:pour|en|sur) )?(?:(?:le|mon) )?(?:mois de )?(?:decembre|20\d{2})(?: |$)/.test(n);
-      if (motsPortefeuille||suiviPortefeuille) {
+      // Une demande annuelle générale peut utiliser le relevé, jamais une demande de factures ou de semaine.
+      const caAnnuel=/^(?:(?:et|quel est|donne moi|combien fait) )?(?:(?:mon|le) )?(?:ca|chiffre d affaires)(?: (?:total|ht))?(?: (?:de|depuis|en|pour|sur))? 20\d{2}(?: (?:a|jusqu a|jusqu au|jusqu en) (?:aujourd hui|20\d{2}))?$/.test(n);
+      const periodes=Array.from(n.matchAll(/\b20\d{2}\b/g),m=>Number(m[0]));
+      const jusque=/\b(?:a (?:aujourd hui|20\d{2})|jusqu(?: |$))/.test(n);
+      const depuis=/\bdepuis\b/.test(n);
+      if ((motsCA||motsPortefeuille||facturationExplicite) && semaine) {
+        return reponse('Je ne peux pas confirmer un chiffre pour cette semaine avec les sources accessibles ici. Le relevé du portefeuille et le total des pièces du mois ne donnent pas un total par semaine.');
+      }
+      if (motsPortefeuille&&facturationExplicite) {
+        return reponse('Le relevé du portefeuille n’est pas du CA facturé vérifié. Je peux lire le portefeuille, ou les factures et avoirs enregistrés sur ce téléphone pour un mois précis.');
+      }
+      if (!facturationExplicite&&(motsPortefeuille||suiviPortefeuille||caAnnuel)) {
         intention='portefeuille';
         const p=await portefeuille(signal);
         if(signal?.aborted)return null;
         if(!p||!portefeuilleAPI)return reponse('Je ne peux pas lire le relevé du portefeuille en ce moment. Je ne le remplace pas par les factures de ce téléphone.');
-        const periodes=n.match(/\b20\d{2}\b/g)||[];
-        const unique=periodes.length===1&&!/\b(?:depuis|a aujourd hui|jusqu)\b/.test(n)?Number(periodes[0]):null;
-        const options={decembreSeul:/\bdecembre\b/.test(n),anneeDemandee:unique};
-        return reponse(portefeuilleAPI.afficher(p,options).join('\n'),portefeuilleAPI.SOURCE);
+        const debut=periodes[0], fin=jusque&&periodes.length>1?periodes[periodes.length-1]:null;
+        const intervalle=Number.isInteger(debut)&&(depuis||jusque);
+        if(intervalle&&fin!==null&&fin<debut)return reponse('La fin demandée précède le début. Précise la période.');
+        if(intervalle&&((fin!==null&&p.anneeFichier>fin)||p.anneeFichier<debut)){
+          return reponse(portefeuilleAPI.afficher(p,{anneeDemandee:p.anneeFichier<debut?debut:fin}).join('\n'),portefeuilleAPI.SOURCE);
+        }
+        const unique=periodes.length===1&&!intervalle?debut:null;
+        const lignes=portefeuilleAPI.afficher(p,{decembreSeul:/\bdecembre\b/.test(n)&&!intervalle,anneeDemandee:unique});
+        if(intervalle)lignes.unshift('Je ne peux pas confirmer un total sur toute la période demandée. Voici uniquement ce que montre le fichier '+p.anneeFichier+'.');
+        return reponse(lignes.join('\n'),portefeuilleAPI.SOURCE);
       }
       const demandeBriefing = /\b(airtable|briefing|opportunites?|offres a preparer)\b/.test(n) ||
         (intention === 'briefing' && /^(?:et )?(?:les )?(?:offres?|relances?|actions?)(?: |$)/.test(n));
@@ -194,6 +236,9 @@
       }
 
       if (nChiffre || (suiteSeule && intention === 'factures')) {
+        if(facturationExplicite&&periodes.length>0&&(jusque||depuis||!d.date)){
+          return reponse('Je ne peux pas confirmer un chiffre facturé pour cette période. Je peux lire les factures et avoirs enregistrés sur ce téléphone, pour un mois précis.');
+        }
         if (fiche && (explicite || /\b(son|sa|ce garage)\b/.test(n))) return reponse('Je n’ai pas de total facturé par garage suffisamment vérifié dans ce dialogue. Je peux donner le total des pièces du mois enregistrées sur ce téléphone.');
         intention = 'factures'; jourCourant = j;
         const mois = j.slice(0, 7), f = typeof s.calculerMois === 'function' ? s.calculerMois(mois) : null;

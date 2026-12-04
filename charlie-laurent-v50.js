@@ -12,7 +12,19 @@
       const h = Object.hasOwn(reponse.heures || {}, nom) && reponse.heures[nom];
       return typeof h === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(h) ? [[nom, h]] : [];
     }));
-    return { date: jour, garages, heures, zone: texte(reponse.zone, 32),
+    // La concordance d’identité est vérifiée par le serveur propriétaire. Ne jamais
+    // rapprocher ici le planning et des fiches locales par nom ou par ville.
+    const details = Array.isArray(reponse.arrets) && reponse.arrets.length === garages.length ? reponse.arrets : [];
+    const arrets = garages.map((nom, i) => {
+      const row = details[i];
+      if (!row || typeof row !== 'object' || texte(row.nom, 160) !== nom) return null;
+      const adresse = texte(row.adresse, 220), codePostal = texte(row.codePostal, 10), ville = texte(row.ville, 100);
+      const {lat,lng} = row;
+      const point = Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat)<=90 && Math.abs(lng)<=180 &&
+        !(lat===0 && lng===0) ? {lat,lng} : {};
+      return {nom, adresse, codePostal, ville, ...point, action:texte(row.action, 260)};
+    });
+    return { date: jour, garages, heures, ...(details.length ? {arrets} : {}), zone: texte(reponse.zone, 32),
       statut: texte(reponse.statut, 120), alertes: (Array.isArray(reponse.alertes) ? reponse.alertes : [])
         .slice(0, 20).map(x => texte(x, 220)).filter(Boolean) };
   }

@@ -1,5 +1,5 @@
 {
-  "id": "6d88d0f8ccb5d0449d48044552003b3bdf423bdf9f1c708d2199811caec89f50",
+  "id": "c3c1f83da75216477cb2f2ba58877a13e295768e21beecd33c7dc39d67bb814d",
   "assets": [
     {
       "path": "accueil-v23.css",
@@ -99,15 +99,15 @@
     },
     {
       "path": "charlie-dialogue-ui-v51.js",
-      "sha256": "d6797923fa75fd22d12ab4edc437c0898764c0afe04b5dd3fd8fed04e80f7a44"
+      "sha256": "471232a1d0975432d5a1fdd7839d100c46667fd3511ea0ab10f0d6520864ea56"
     },
     {
       "path": "charlie-dialogue-v51.js",
-      "sha256": "85efa2c6dbc605ec83b1223cff07d2dbc3b2f264d1648d500c4b6bab1f66d25e"
+      "sha256": "1d80a6a6f546cc2f25a6f8bd30fc27a796338c12f76c7898eb848f765ca29c3c"
     },
     {
       "path": "charlie-laurent-v50.js",
-      "sha256": "9fd214d3a9e17e468f6c8b4469730633245e2cacdab11c93684abd624ba33134"
+      "sha256": "a5f2e444fa62990f5ca1eed9fd7e2fee5d0bcc32750d903b29ebb43941d08280"
     },
     {
       "path": "charlie-optimiseur-v50.js",
@@ -127,7 +127,7 @@
     },
     {
       "path": "charlie-tournee-v50.js",
-      "sha256": "4d64ed7737762f1d17c9df311532ee128feb65029308fe72efcbc0fbab95e66e"
+      "sha256": "5d2a772f9b846599d199b5edc6ff73301db3e8fd5a6d11b0760c1c316e7d3e97"
     },
     {
       "path": "charlie-voix-pack-v53.js",
@@ -171,11 +171,11 @@
     },
     {
       "path": "fiche-client-v36.css",
-      "sha256": "6c2d6b1813c51f585ef48394238174d54a6b1c503e99926d0e2e75a1bf7c54d5"
+      "sha256": "f847f50af7f2ca3c7f0c02a5e4b7c2ace9f725eb2305aa24757242522b83c3ad"
     },
     {
       "path": "fiches-airtable-v52.js",
-      "sha256": "9f6cee9701bfaf023abdd755dac6a2be82d27b9ba1862eead2695a949e1aaec2"
+      "sha256": "fbb3f7c5c4f896b647b08ceef63bc69f0f0b71610c46424767a1c7572c4c6640"
     },
     {
       "path": "formes-v49.css",
@@ -211,7 +211,7 @@
     },
     {
       "path": "index.html",
-      "sha256": "2ef3a23d3fe60cc8f0496f99caff40078759729278a2f1b494ea3e3c976c8404"
+      "sha256": "ed206f63cb153e56b715a69eae61660ff6702671756bcc77ebc899c83dee4a86"
     },
     {
       "path": "logo-96.png",
@@ -255,7 +255,7 @@
     },
     {
       "path": "pwa-client.js",
-      "sha256": "d51b4c97235f525125ecb16bda5e647aa895784ff98de5c54da1151044a59db2"
+      "sha256": "28f79e0dc47ac39eb229e3dbeafa0a198a71c7807d7c2914dc92c6507dd408a5"
     },
     {
       "path": "rappels-produits-v24.js",

@@ -13,10 +13,10 @@
     const nomFiche=f=>txt(f.nom,180)?f.nom:'Établissement non renseigné';
     const etat=f=>txt(f.statut,60)?f.statut:'Statut non renseigné';
     panneauCourant?.();
-    const bouton=(texte,onclick)=>h('button',{class:'btn gros',type:'button',onclick},texte);
+    const bouton=(texte,onclick)=>h('button',{class:'odic-fiche-control',type:'button',onclick},texte);
     const retour=h('a',{class:'btn sec',href:'#/clients'},'Retour aux clients du téléphone');
     const statut=h('p',{class:'mut',role:'status'},'Photos Airtable privées, en ligne uniquement.');
-    const zone=h('div',{class:'carte'},statut);
+    const zone=h('div',{class:'carte odic-fiche-zone'},statut);
     const donnees=h('div'), pied=h('div');
     let url=null, courant=null, operation=0, chargees=new Set(), curseurs=new Set(), controller=new AbortController(), expire=0, heure;
     const visible=()=>panneauCourant===quitter&&zone.isConnected&&location.hash===hash&&!document.hidden&&navigator.onLine;
@@ -27,13 +27,13 @@
       clearTimeout(heure);expire=0;courant=null;
     }
     function accueil(message){
-      annuler();donnees.replaceChildren();pied.replaceChildren();chargees=new Set();curseurs=new Set();
+      annuler();montage?.classList.remove('odic-fiche-montage-detail');zone.classList.remove('odic-fiche-zone-detail');donnees.replaceChildren();pied.replaceChildren();chargees=new Set();curseurs=new Set();
       statut.textContent=message||(principal?'Tes clients et prospects Airtable, en ligne uniquement.':'Photos Airtable privées, en ligne uniquement.');
       zone.replaceChildren(statut,bouton(principal?'Afficher les fiches Airtable':'Voir les fiches avec photos',()=>lister()),
         h('a',{class:'btn sec',href:'/bureau/connexion'},'Ouvrir la connexion propriétaire'));
     }
     function quitter(){
-      annuler();donnees.replaceChildren();pied.replaceChildren();zone.replaceChildren();
+      annuler();montage?.classList.remove('odic-fiche-montage-detail');donnees.replaceChildren();pied.replaceChildren();zone.replaceChildren();
       removeEventListener('hashchange',navigation);removeEventListener('pagehide',enArriere);
       removeEventListener('offline',horsLigne);document.removeEventListener('visibilitychange',visibilite);
       if(panneauCourant===quitter)panneauCourant=null;
@@ -67,12 +67,14 @@
       if(!visible())return null;
       const g=++operation;
       controller.abort();controller=new AbortController();
+      let autorisee=false;
       try{
         const limite=await ouvrirSession();
         if(!valid(g)||limite<=Date.now())return null;
         expire=Math.min(expire||Infinity,limite);
         clearTimeout(heure);heure=setTimeout(()=>accueil('Session expirée : les photos ont été masquées.'),expire-Date.now());
-        const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(mode==='image'?22000:14000)]);
+        autorisee=true;
+        const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(mode==='json'?14000:22000)]);
         const r=await fetch(path,options(signal,mode==='image'?'image/jpeg, image/png, image/webp':'application/json'));
         if(!valid(g)||Date.now()>=expire)return null;
         if(!r.ok){
@@ -87,6 +89,7 @@
         }else resultat=await json(r);
         return valid(g)&&Date.now()<expire?resultat:null;
       }catch{
+        if(mode==='image'&&autorisee&&valid(g)&&Date.now()<expire)return {erreur:true};
         if(valid(g))accueil('Connexion propriétaire ou lecture Airtable indisponible. Réessaie en ligne.');
         return null;
       }
@@ -98,7 +101,7 @@
         pied.replaceChildren();
       }else{
         accueil('Ouverture des fiches privées…');
-        zone.replaceChildren(statut);
+        zone.classList.remove('odic-fiche-zone-detail');zone.replaceChildren(statut);
       }
       const r=await lire(API+(suivante?'/page/'+curseur:''));
       if(!r)return;
@@ -116,7 +119,7 @@
       for(const f of r.fiches){
         if(chargees.has(f.id))continue;
         chargees.add(f.id);
-        donnees.append(h('section',{class:'carte'},
+        donnees.append(h('section',{class:'carte odic-fiche-ligne'},
           bouton(nomFiche(f)+(txt(f.ville,120)?' · '+f.ville:''),()=>fiche(f.id)),
           h('p',{class:'mut'},principal?etat(f):f.total+' photo(s)')));
       }
@@ -132,7 +135,7 @@
       if(!ID.test(id)||!visible())return;
       courant=null;effacerImage();donnees.replaceChildren();pied.replaceChildren();
       statut.textContent='Ouverture de la fiche…';
-      const f=await lire(API+'/'+id);
+      const f=await lire(API+'/'+id,'fiche');
       if(!f)return;
       if(f.erreur||f.id!==id||(!principal&&(!txt(f.nom,180)||!compte(f.total)))||
           !Number.isSafeInteger(f.total)||f.total<0||!Array.isArray(f.photos)||f.photos.length>30||
@@ -141,31 +144,123 @@
       }
       courant=id;
       statut.textContent='Fiche Airtable · lecture seule';
-      zone.replaceChildren(statut,bouton('Retour aux fiches Airtable',()=>lister()),
-        bouton('Fermer la fiche privée',()=>accueil('Les fiches et les photos ont été masquées.')));
-      const affichage=h('div',{role:'status','aria-live':'polite'});
+      zone.classList.add('odic-fiche-zone-detail');montage?.classList.add('odic-fiche-montage-detail');
+      const nav=h('nav',{class:'odic-fiche-nav','aria-label':'Fiche Airtable'},
+        h('button',{class:'odic-fiche-control',type:'button','aria-label':'Retour aux fiches Airtable',onclick:()=>lister()},'← Liste'),
+        h('button',{class:'odic-fiche-control',type:'button','aria-label':'Fermer la fiche privée',
+          onclick:()=>accueil('Les fiches et les photos ont été masquées.')},'Fermer'));
+      zone.replaceChildren(statut,nav);
       const adresse=principal&&txt(f.adresse,180)?f.adresse:null;
+      const ville=txt(f.ville,120)?f.ville:null;
       const complete=adresse&&/\b\d{5}\s+\p{L}/u.test(adresse)?adresse:
-        adresse&&txt(f.ville,120)&&/^\d{5}\s+\p{L}/u.test(f.ville)?adresse+' '+f.ville:null;
+        adresse&&ville&&/^\d{5}\s+\p{L}/u.test(ville)?adresse+' '+ville:null;
       const waze=complete&&/^\d{1,5}\s*(?:bis|ter|[a-z])?\s+.+?\s\d{5}\s+\p{L}/iu.test(complete)?
-        h('a',{class:'btn gros',href:'https://waze.com/ul?q='+encodeURIComponent(complete),
-          target:'_blank',rel:'noopener noreferrer'},'Ouvrir cette adresse dans Waze'):null;
-      donnees.replaceChildren(h('section',{class:'carte'},h('h2',{},nomFiche(f)),txt(f.ville,120)?h('p',{},f.ville):null,
-        principal?h('p',{class:'mut'},etat(f)):null,adresse?h('p',{},adresse):null,waze,
-        h('p',{},f.photos.length+' photo(s) ouvrable(s) sur '+f.total+'.'),
-        f.photos.length<f.total?h('p',{class:'mut'},'Les autres pièces jointes ne sont pas affichables dans cet aperçu.'):null,
-        ...f.photos.map((a,i)=>bouton('Voir la photo '+(i+1),()=>image(id,a.id,i+1,affichage))),affichage));
+        h('a',{class:'odic-fiche-control',href:'https://waze.com/ul?navigate=yes&q='+encodeURIComponent(complete),
+          target:'_blank',rel:'noopener noreferrer','aria-label':'Ouvrir cette adresse dans Waze'},
+          h('span',{'aria-hidden':'true'},'⌖'),'Waze'):null;
+      const t=principal&&f.travail&&typeof f.travail==='object'&&!Array.isArray(f.travail)?f.travail:{};
+      function numero(v){
+        if(!txt(v,35)||!/^\+?[0-9 .()\-]+$/.test(v))return null;
+        const brut=v.replace(/[ .()\-]/g,'');
+        return /^(?:\+[1-9]\d{6,14}|0\d{9})$/.test(brut)?brut:null;
+      }
+      const contact=t.contact&&typeof t.contact==='object'?t.contact:null;
+      const telContact=numero(contact?.telephone),telFiche=numero(t.telephone),tel=telContact||telFiche;
+      const appeler=tel?h('a',{class:'odic-fiche-control',href:'tel:'+tel,'aria-label':'Appeler ce garage'},
+        h('span',{'aria-hidden':'true'},'☎︎'),'Appeler'):null;
+      const nom=nomFiche(f);
+      const initiales=(nom.match(/\p{L}[\p{L}\p{N}]*/gu)||[]).slice(0,2).map(m=>m[0]).join('').toLocaleUpperCase('fr-FR')||'·';
+      const hero=h('header',{class:'odic-fiche-hero'}), media=h('div',{class:'odic-fiche-media'});
+      const masquer=h('div',{class:'odic-fiche-initiales','aria-hidden':'true'},initiales);
+      const meta=h('div',{class:'odic-fiche-titre'},
+        h('h2',{},nom),h('div',{class:'odic-fiche-meta'},principal?h('span',{class:'odic-fiche-statut'},etat(f)):null,
+          txt(t.segment,60)?h('span',{class:'odic-fiche-segment'},'Segment '+t.segment):null,ville?h('span',{},ville):null));
+      hero.append(masquer,media,meta);
+      const annonce=h('p',{class:'odic-fiche-legende',role:'status'},f.photos.length?'Chargement de la photo…':'Aucune photo terrain disponible.');
+      const galerie=h('div',{class:'odic-fiche-galerie'},annonce);
+      let index=0,ouvrirPhoto,precedente,suivante;
+      if(f.photos.length){
+        ouvrirPhoto=h('button',{class:'odic-fiche-photo-tap',type:'button','aria-label':'Agrandir la photo terrain',
+          'aria-expanded':'false',hidden:true,onclick:()=>{
+            const agrandie=hero.classList.toggle('odic-fiche-agrandie');
+            ouvrirPhoto.setAttribute('aria-expanded',String(agrandie));
+            ouvrirPhoto.setAttribute('aria-label',agrandie?'Réduire la photo terrain':'Agrandir la photo terrain');
+          }});
+        hero.append(ouvrirPhoto);
+      }
+      function choix(i){
+        index=i;
+        hero.classList.remove('odic-fiche-agrandie','odic-fiche-avec-photo');
+        ouvrirPhoto.hidden=true;ouvrirPhoto.setAttribute('aria-expanded','false');
+        ouvrirPhoto.setAttribute('aria-label','Agrandir la photo terrain');
+        if(precedente){precedente.disabled=i===0;suivante.disabled=i===f.photos.length-1;}
+        image(id,f.photos[i].id,i+1,media,photo=>{
+          if(photo){hero.classList.add('odic-fiche-avec-photo');ouvrirPhoto.hidden=false;}
+          annonce.textContent=(photo?'Photo terrain ':'Photo indisponible · ')+(i+1)+' / '+f.photos.length;
+        },annonce);
+      }
+      if(f.photos.length>1){
+        precedente=h('button',{class:'odic-fiche-control',type:'button','aria-label':'Photo précédente',
+          onclick:()=>{if(index>0)choix(index-1);}},'‹');
+        suivante=h('button',{class:'odic-fiche-control',type:'button','aria-label':'Photo suivante',
+          onclick:()=>{if(index<f.photos.length-1)choix(index+1);}},'›');
+        galerie.prepend(precedente);galerie.append(suivante);
+      }
+      function date(v){
+        if(!txt(v,25)||!/^\d{4}-\d{2}-\d{2}(?:T.*)?$/.test(v))return null;
+        const j=v.slice(0,10),d=new Date(j+'T12:00:00Z');
+        return !Number.isNaN(+d)&&d.toISOString().slice(0,10)===j?d.toLocaleDateString('fr-FR',{timeZone:'UTC'}):null;
+      }
+      function evenement(x){
+        if(!x||typeof x!=='object')return null;
+        const j=date(x.date),lib=txt(x.libelle,260)?x.libelle:null,stat=txt(x.statut,75)?x.statut:null;
+        return [j,lib,stat].filter(Boolean).join(' · ')||null;
+      }
+      const colonne=(titre,valeur)=>h('div',{class:'odic-fiche-donnee'},h('dt',{},titre),h('dd',{},valeur));
+      const ct=contact&&[txt(contact.nom,160)?contact.nom:null,txt(contact.role,120)?contact.role:null].filter(Boolean).join(' · ');
+      const afficherTel=tel?(telContact?contact.telephone:t.telephone):null;
+      const prochain=evenement(t.prochaineRelance),dernier=evenement(t.derniereInteraction);
+      const elements=[
+        colonne('Contact',ct||afficherTel||'Non renseigné'),
+        prochain?colonne('Prochaine action',prochain):colonne('Prochaine étape',txt(t.etape,100)?t.etape:'Non renseignée'),
+        dernier?colonne('Dernier échange',dernier):null,
+        ct&&afficherTel?colonne('Téléphone',afficherTel):null,
+        prochain&&txt(t.etape,100)?colonne('Étape commerciale',t.etape):null,
+        txt(t.fournisseur,120)?colonne('Fournisseur',t.fournisseur):null,
+        txt(t.systemePeinture,140)?colonne('Système peinture',t.systemePeinture):null
+      ];
+      const visites=Array.isArray(t.visites)?t.visites.slice(0,12).map(evenement).filter(Boolean):[];
+      const actions=Array.isArray(t.actions)?t.actions.slice(0,12).map(evenement).filter(Boolean):[];
+      const opportunites=Array.isArray(t.opportunites)?t.opportunites.slice(0,12).map(x=>{
+        if(!x||typeof x!=='object'||!txt(x.libelle,260))return null;
+        return x.libelle+(txt(x.etape,100)?' · '+x.etape:'');
+      }).filter(Boolean):[];
+      const partielles=t.lectures&&['contacts','visites','actions','opportunites'].some(k=>t.lectures[k]==='indisponible');
+      const historique=visites.length||actions.length||opportunites.length?h('details',{class:'odic-fiche-historique'},
+        h('summary',{},'Historique terrain'),
+        visites.length?h('h3',{},'Visites'):null,visites.length?h('ul',{},...visites.map(x=>h('li',{},x))):null,
+        actions.length?h('h3',{},'Actions et relances'):null,actions.length?h('ul',{},...actions.map(x=>h('li',{},x))):null,
+        opportunites.length?h('h3',{},'Opportunités'):null,opportunites.length?h('ul',{},...opportunites.map(x=>h('li',{},x))):null):null;
+      donnees.replaceChildren(h('article',{class:'carte odic-fiche-detail'},hero,galerie,
+        h('div',{class:'odic-fiche-contenu'},
+          adresse?h('p',{class:'odic-fiche-adresse'},adresse):null,
+          appeler||waze?h('div',{class:'odic-fiche-actions'},appeler,waze):null,
+          principal?h('dl',{class:'odic-fiche-infos'},...elements):null,historique,
+          partielles?h('p',{class:'odic-fiche-legende'},'Certaines données terrain sont temporairement indisponibles.'):null,
+          f.photos.length<f.total?h('p',{class:'odic-fiche-legende'},'Certaines pièces jointes ne sont pas affichables.'):null)));
+      zone.scrollIntoView({block:'start',behavior:'instant'});
+      if(f.photos.length)choix(0);
     }
-    async function image(id,att,num,zoneImage){
+    async function image(id,att,num,zoneImage,resultat,annonce){
       if(id!==courant||!ID.test(id)||!ATT.test(att)||!visible())return;
-      effacerImage();zoneImage.replaceChildren(h('p',{},'Chargement de la photo…'));
+      effacerImage();zoneImage.replaceChildren();annonce.textContent='Chargement de la photo…';
       const r=await lire(BASE+'/'+id+'/photo/'+att,'image');
       if(!r||id!==courant||!zoneImage.isConnected)return;
-      if(r.erreur||!r.blob){zoneImage.replaceChildren(h('p',{},'Cette photo est indisponible.'));return;}
+      if(r.erreur||!r.blob){resultat(false);return;}
       url=URL.createObjectURL(r.blob);
-      const photo=h('img',{src:url,alt:'Photo terrain '+num,style:'width:100%;height:auto;max-height:70vh;object-fit:contain'});
-      photo.addEventListener('error',()=>{if(photo.isConnected){effacerImage();zoneImage.replaceChildren(h('p',{},'Cette photo ne peut pas être affichée.'));}});
-      zoneImage.replaceChildren(photo,bouton('Masquer la photo',()=>{effacerImage();zoneImage.replaceChildren();}));
+      const photo=h('img',{src:url,alt:'Photo terrain '+num});
+      photo.addEventListener('error',()=>{if(photo.isConnected){effacerImage();zoneImage.replaceChildren();resultat(false);}});
+      zoneImage.replaceChildren(photo);resultat(true);
     }
     if(principal&&visible())lister();
   }

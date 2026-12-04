@@ -1,18 +1,18 @@
 'use strict';
 (function (racine) {
-  function panneau({ h, lireLocal, actif, avantAudio = () => {}, voix = racine.CharlieDialogue.voixLocale(), lireAirtable, lirePortefeuille }) {
+  function panneau({ h, lireLocal, actif, avantAudio = () => {}, voix = racine.CharlieDialogue.voixLocale(), lireAirtable, lirePortefeuille, lireMatin, ouvrirMatin }) {
     const D = racine.CharlieDialogue;
     voix = racine.CharlieVoixPack?.controller(voix) || voix;
     let ouvert = false, chargement = false, qualification = null, verification = false, ecoute = false, lecture = false;
     let derniere = '', controle = null, dialogue = creer(), lignes = [], generationAudio = 0, dialoguePrive = false;
     function creer() {
       const prive=(fn,signal)=>fn?fn(signal,()=>{dialoguePrive=true;}):Promise.resolve(null);
-      return D.creer({lireLocal,briefing:signal=>prive(lireAirtable,signal),portefeuille:signal=>prive(lirePortefeuille,signal)});
+      return D.creer({lireLocal,briefing:signal=>prive(lireAirtable,signal),portefeuille:signal=>prive(lirePortefeuille,signal),matin:signal=>prive(lireMatin,signal)});
     }
     function purgerPrive() { if(dialoguePrive)fermer(false); }
 
     const champ = h('input', { id:'charlie-question', type:'text', maxlength:500, autocomplete:'off',
-      placeholder:'Quel est mon prochain garage ?', autocapitalize:'sentences', spellcheck:false, enterkeyhint:'send' });
+      placeholder:'Mon briefing de ce matin', autocapitalize:'sentences', spellcheck:false, enterkeyhint:'send' });
     const fil = h('div', { class:'charlie-dialogue-fil', role:'log', 'aria-live':'polite', 'aria-label':'Conversation' });
     const statut = h('p', { class:'mut', role:'status' });
     const bouton = (lib, action, classe = 'sec') => h('button', { type:'button', class:'btn charlie-dialogue-b ' + classe, onclick:action }, lib);
@@ -80,7 +80,8 @@
         h('strong', {}, l.auteur),
         h('p', {}, l.texte),
         l.source ? h('small', { class:'mut' }, 'Source : ' + l.source) : null,
-        l.garage ? h('a', { class:'btn sec charlie-dialogue-b', href:'#/client/'+l.garage }, 'Ouvrir cette fiche') : null
+        l.garage ? h('a', { class:'btn sec charlie-dialogue-b', href:'#/client/'+l.garage }, 'Ouvrir cette fiche') : null,
+        l.matin && ouvrirMatin ? bouton('Ouvrir ma tournée avec Laurent', ouvrirMatin) : null
       )));
     }
     async function demander(question) {

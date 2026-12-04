@@ -29,3 +29,51 @@
 .v36-details:focus-within{border-color:var(--acc)}
 .v36-details summary:focus-visible{outline:2px solid var(--acc);outline-offset:-3px}
 @media(max-width:360px){.v36-rapide .btn{font-size:12px;padding:8px 5px}.v36-visite .actions button{flex:1 1 138px}}
+
+/* Fiches Airtable éphémères, présentation distincte du dossier client local. */
+.odic-fiche-zone-detail{padding:8px 10px!important;margin-bottom:8px!important}
+.odic-fiche-zone-detail p{margin:0 0 2px;font-size:.73rem}
+.odic-fiche-nav,.odic-fiche-actions{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}
+.odic-fiche-control{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;min-width:44px;padding:5px 10px;border:1px solid #79889b;border-radius:8px;background:transparent;color:inherit;font:inherit;font-size:.82rem;font-weight:650;text-align:center;text-decoration:none;cursor:pointer;line-height:1.2}
+.odic-fiche-control:focus-visible,.odic-fiche-photo-tap:focus-visible{outline:2px solid #62c6fc;outline-offset:2px}
+.odic-fiche-control:disabled{opacity:.42}
+.odic-fiche-ligne{padding:6px 10px!important}
+.odic-fiche-ligne .odic-fiche-control{border:0;justify-content:flex-start;text-align:left;width:100%;padding-inline:0}
+.odic-fiche-ligne p{margin:0 0 3px;font-size:.8rem}
+.odic-fiche-detail{padding:0!important;overflow:hidden}
+.odic-fiche-hero{position:relative;display:grid;align-items:end;isolation:isolate;min-height:126px;min-height:clamp(124px,20svh,173px);background:#23374c;color:#fff;overflow:hidden}
+.odic-fiche-hero::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,transparent 12%,rgba(9,18,29,.28) 43%,rgba(9,18,29,.93) 100%);pointer-events:none}
+.odic-fiche-media,.odic-fiche-initiales{position:absolute;inset:0;z-index:-2}
+.odic-fiche-initiales{display:grid;place-items:start end;padding:12px 16px;font-size:clamp(29px,11vw,57px);font-weight:800;line-height:1;color:#c1d9efa8;background:linear-gradient(125deg,#16283d,#355675)}
+.odic-fiche-avec-photo .odic-fiche-initiales{display:none}
+.odic-fiche-media img{width:100%;height:100%;margin:0;object-fit:cover;object-position:center 45%;display:block}
+.odic-fiche-agrandie{min-height:285px;min-height:clamp(250px,61svh,550px)}
+.odic-fiche-agrandie .odic-fiche-media img{object-fit:contain;object-position:center}
+.odic-fiche-photo-tap{position:absolute;inset:0;width:100%;height:100%;border:0;background:transparent;padding:0;cursor:zoom-in}
+.odic-fiche-photo-tap[hidden]{display:none}
+.odic-fiche-agrandie .odic-fiche-photo-tap{cursor:zoom-out}
+.odic-fiche-titre{position:relative;padding:13px 12px 12px;min-width:0;pointer-events:none}
+.odic-fiche-titre h2{color:#fff!important;margin:0 0 5px!important;font-size:clamp(1.19rem,5.9vw,1.63rem)!important;line-height:1.12;overflow-wrap:anywhere}
+.odic-fiche-meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-size:.81rem;overflow-wrap:anywhere}
+.odic-fiche-statut{background:#e2edf8;color:#142d46;padding:3px 7px;border-radius:20px;font-weight:720}
+.odic-fiche-galerie{display:flex;align-items:center;flex-wrap:wrap;gap:3px 7px;margin:0;padding:1px 9px;border-bottom:1px solid #79889b56}
+.odic-fiche-galerie .odic-fiche-control{border:0;font-size:1.2rem;padding:0}
+.odic-fiche-legende{margin:3px 0!important;font-size:.75rem;line-height:1.2;opacity:.85}
+.odic-fiche-contenu{padding:7px 10px 10px}
+.odic-fiche-adresse{margin:0 0 5px!important;line-height:1.23;font-size:.9rem;overflow-wrap:anywhere}
+.odic-fiche-infos{margin:5px 0 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 10px}
+.odic-fiche-donnee{min-width:0;padding:3px 0;overflow-wrap:anywhere}
+.odic-fiche-donnee dt{font-size:.77rem;line-height:1.18;font-weight:720}
+.odic-fiche-donnee dd{margin:2px 0 0;font-size:.9rem;line-height:1.26}
+.odic-fiche-historique{margin-top:7px;border-top:1px solid #79889b56;padding-top:1px}
+.odic-fiche-historique summary{cursor:pointer;min-height:44px;padding:10px 0;font-size:.89rem;font-weight:700}
+.odic-fiche-historique h3,.odic-fiche-historique ul{margin:.25rem 0;font-size:.87rem}
+@media(min-width:700px){.odic-fiche-hero{min-height:234px}.odic-fiche-agrandie{min-height:420px}.odic-fiche-titre h2{font-size:1.7rem!important}}
+.odic-fiche-zone-detail{scroll-margin-top:78px}
+.odic-fiche-segment{display:inline-block;background:#15263bea;color:#fff;padding:3px 7px;border-radius:20px;font-weight:650}
+.odic-fiche-montage-detail>h2{display:none}
+.odic-fiche-zone-detail{display:flex;align-items:center;justify-content:space-between;gap:4px;padding-block:2px!important}
+.odic-fiche-zone-detail>p{margin:0;line-height:1.13}
+.odic-fiche-nav{flex-wrap:nowrap;gap:4px}
+.odic-fiche-nav .odic-fiche-control{white-space:nowrap;border-color:transparent;padding-inline:5px}
+.odic-fiche-actions .odic-fiche-control,.odic-fiche-historique summary{color:var(--fg)!important}

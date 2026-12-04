@@ -90,3 +90,41 @@ test('une vérification audio annulée ou dépassée et un événement TTS ancie
   api.parler('actuel',()=>termines++);avances[0].onend();
   assert.equal(termines,0);api.arreterLecture();assert.equal(annulations,2);
 });
+
+test('CA annuel et portefeuille : seul le lot agrégé répond et son périmètre est explicite',async()=>{
+  let lectures=0;
+  const lot={depuis:2026,anneeFichier:2026,totalCentimes:57842,decembreCentimes:23887};
+  const d=D.creer({lireLocal:async()=>{throw Error('Factures locales hors périmètre');},portefeuille:async()=>{lectures++;return lot;}});
+  for(const q of ['Quel est mon CA de 2025 à aujourd’hui ?', 'Chiffre d’affaires depuis 2025', 'Mon CA de 2025 à 2026']){
+    const r=(await d.demander(q)).texte;
+    assert.match(r,/pas confirmer un total sur toute la période/);
+    assert.match(r,/uniquement ce que montre le fichier 2026/);
+    assert.match(r,/578,42/);
+    assert.match(r,/n’est pas du chiffre d’affaires facturé vérifié/);
+  }
+  for(const q of ['Mon CA 2025', 'Et 2025 ?', 'CA de mon portefeuille en 2025', 'CA de mon portefeuille depuis 2027']){
+    const r=(await d.demander(q)).texte;
+    assert.match(r,/pas donner de montant pour 20(?:25|27)/);
+    assert.doesNotMatch(r,/578,42|238,87|0,00/);
+  }
+  for(const q of ['CA de mon portefeuille', 'Quel est mon CA 2026 ?', 'Chiffre d’affaires en 2026']){
+    assert.match((await d.demander(q)).texte,/Total HT du fichier 2026 : 578,42/);
+  }
+  assert.equal(lectures,10);
+});
+
+test('la semaine et les pièces de facturation explicites ne deviennent jamais le relevé agrégé',async()=>{
+  let appels=0;
+  const d=D.creer({lireLocal:async()=>({...base,calculerMois:()=>({nFactures:1,nAvoirs:0,totalCents:2367})}),
+    portefeuille:async()=>{appels++;throw Error('Portefeuille hors périmètre');}});
+  assert.match((await d.demander('CA facturé')).texte,/Total des pièces locales.*23,67/);
+  assert.match((await d.demander('CA facturé 2026')).texte,/pas confirmer un chiffre facturé pour cette période/);
+  assert.match((await d.demander('Chiffre d’affaires facturé depuis 2025')).texte,/pas confirmer un chiffre facturé pour cette période/);
+  for(const q of ['CA S1','CA de la semaine 1','CA de mon portefeuille S1']){
+    const r=(await d.demander(q)).texte;
+    assert.match(r,/pas confirmer un chiffre pour cette semaine/);
+    assert.doesNotMatch(r,/23,67/);
+  }
+  assert.match((await d.demander('CA facturé de mon portefeuille')).texte,/n’est pas du CA facturé vérifié/);
+  assert.equal(appels,0);
+});

@@ -2,6 +2,7 @@ import packVoix from '../voix-src/pack.json' with {type:'json'};
 const ACTIFS_VOCAUX=new Set(Object.values(packVoix).map(e=>e.chemin));
 import planning from '../scripts/tournee-airtable.cjs';
 import portefeuille from '../scripts/portefeuille-airtable.cjs';
+import {ajouterArretsVerifies} from './laurent-arrets.mjs';
 import {lireComptes,lirePhotos,routeComptes,routePhotos} from './photos-airtable.mjs';
 
 const CERTS='/cdn-cgi/access/certs';
@@ -113,9 +114,13 @@ export function construireWorker({transport=(...a)=>fetch(...a),maintenant=Date.
         // I/O et caches d'application propres à cette requête; aucune donnée métier ne sort du Worker avant vérification.
         const client=planning.creerClient({base:env.ODICOLOR_AIRTABLE_BASE,jeton:env.ODICOLOR_AIRTABLE_READ_TOKEN,
           patVerifie:env.ODICOLOR_AIRTABLE_READ_VERIFIE==='oui',transport:sansRedirection,maintenant});
-        const r=com ? await lireComptes(com,{client,table:env.ODICOLOR_AIRTABLE_COMPTES,photosAutorisees}) :
+        const r=com ? await lireComptes(com,{
+          client,table:env.ODICOLOR_AIRTABLE_COMPTES,photosAutorisees,
+          travailAutorise:env.ODICOLOR_AIRTABLE_FICHES_DETAIL_ACTIF==='oui',
+          tablesLiees:{contacts:env.ODICOLOR_AIRTABLE_CONTACTS,visites:env.ODICOLOR_AIRTABLE_VISITES},maintenant}) :
           photo ? await lirePhotos(photo,{client,table:env.ODICOLOR_AIRTABLE_COMPTES,transport:sansRedirection}) :
-          date ? await planning.creerPlanning({table:env.ODICOLOR_AIRTABLE_TOURNEES,client,maintenant})(date) :
+          date ? ajouterArretsVerifies(await planning.creerPlanning({table:env.ODICOLOR_AIRTABLE_TOURNEES,client,maintenant})(date),
+            env.ODICOLOR_LAURENT_ARRETS_VERIFIES) :
           path===BRIEF ? await planning.creerBriefing({client,opportunitesId:env.ODICOLOR_AIRTABLE_OPPORTUNITES,
             importsId:env.ODICOLOR_AIRTABLE_IMPORTS_EBP,maintenant})() :
           await portefeuille.creerPortefeuille({client,table:env.ODICOLOR_AIRTABLE_IMPORTS_EBP,

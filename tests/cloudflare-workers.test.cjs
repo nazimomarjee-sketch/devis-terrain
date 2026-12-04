@@ -284,3 +284,22 @@ test('clients Airtable : trois pages couvrent toutes les catégories et l’abse
   assert.deepEqual(await fiche.json(),{id:rec(3),nom:'GARAGE TEST 3',ville:'Ville test',statut:'À exclure',
     adresse:'1 rue Fictive 12345 Ville test',total:0,photos:[]});
 });
+
+test('Laurent : adresse privée réservée au propriétaire et au libellé exact en cours',async()=>{
+  const f=await fixture(), adresse='1 rue Privée fictive';
+  const date='2026-12-05', bonne={nom:'Garage fictif',adresse,codePostal:'91000',ville:'Commune fictive'};
+  function options(liaison){return {vars:{ODICOLOR_LAURENT_ARRETS_VERIFIES:JSON.stringify({[date]:[liaison]})}};}
+  const valide=options(bonne);
+  for(const jwt of [null,await f.signer({email:'different@example.invalid'})]){
+    const r=await f.requete(t,{...valide,jwt});
+    assert.equal(r.status,401);
+    assert.equal((await r.text()).includes(adresse),false);
+  }
+  assert.equal(f.appels.some(u=>u.origin==='https://api.airtable.com'),false);
+  const lecture=await f.requete(t,valide);
+  assert.equal(lecture.status,200);
+  assert.equal(lecture.headers.get('Cache-Control'),'private, no-store');
+  assert.deepEqual((await lecture.json()).arrets,[bonne]);
+  const modifie=await f.requete(t,options({...bonne,nom:'Autre garage fictif'}));
+  assert.equal(Object.hasOwn(await modifie.json(),'arrets'),false);
+});
