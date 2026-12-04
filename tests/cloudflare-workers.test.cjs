@@ -41,6 +41,8 @@ async function fixture({rediriger}={}){
       assert.deepEqual(champs,['Total HT EBP','Statut contrôle','Décembre HT']);
       record={id:lot,fields:{'Total HT EBP':123.45,'Décembre HT':1.23,'Statut contrôle':'À contrôler',Notes:'NE PAS EXFILTRER'}};
     }else if(champs.includes('Tournée'))record={fields:{Tournée:'Laurent | test',Date:'2026-12-05',Zone:'91','Comptes prévus':'1. Garage fictif'}};
+    else if(champs.includes('Action'))record={id:'recAAAAAAAAAAAAAA',fields:{Action:'Livraison fictive','Établissement':'Garage échéance fictif',Type:'Livraison',
+      'Échéance':'2026-01-01','Responsable':'Nazim','Prochaine étape':'Étape fictive',Notes:'NE PAS EXFILTRER'}};
     else if(champs.includes('Opportunité'))record={fields:{Opportunité:'Offre fictive','Établissement':'Garage fictif','Étape':'Offre','Prochaine action':'Préparer'}};
     return Response.json({records:record?[record]:[]});
   }});
@@ -64,6 +66,16 @@ test('Worker fermé sur toutes les entrées, sans lire Airtable ni servir un ass
   assert.equal((await f.requete(c,{host:'https://preview.example.workers.dev'})).status,503);
   assert.equal((await f.requete(c,{vars:{ODICOLOR_CF_ACCESS_AUD:''}})).status,503);
   assert.deepEqual(f.appels,[]);assert.deepEqual(f.assets,[]);
+});
+test('Accueil du jour : propriétaire exact, action minimale, aucune écriture ni cache',async()=>{
+  const f=await fixture(),endpoint='/api/accueil/aujourdhui';
+  assert.equal((await f.requete(endpoint,{jwt:null})).status,401);
+  assert.equal((await f.requete(endpoint,{jwt:await f.signer({email:'autre@example.invalid'})})).status,401);
+  assert.equal((await f.requete(endpoint,{method:'POST'})).status,405);
+  const vars={ODICOLOR_ACCUEIL_AIRTABLE_CONFIG:JSON.stringify({table:'tblUUUUUUUUUUUUUU',dossiersExplicites:[]})};
+  const r=await f.requete(endpoint,{vars});assert.equal(r.status,200);assert.equal(r.headers.get('Cache-Control'),'private, no-store');
+  assert.deepEqual((await r.json()).actions,[{compte:'Garage échéance fictif',type:'Livraison',suite:'Étape fictive'}]);
+  assert.equal((await f.requete(endpoint+'?table=autre',{vars})).status,404);
 });
 test('JWT propriétaire seulement : signature, alg, temps, type, issuer, AUD unique, sub et identité',async()=>{
   const f=await fixture();

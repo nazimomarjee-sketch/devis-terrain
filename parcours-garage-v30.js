@@ -157,7 +157,7 @@
   pageAccueil=async function(){
     await avantAccueil();
     if((location.hash||'#/')!=='#/')return;
-    const bloc=app.querySelector('.v23-prochaine');
+    const bloc=app.querySelector('.v23-aujourdhui, .v23-prochaine');
     if(!bloc)return;
     const zone=bloc.querySelector('.v29-home-note');
     let c=null;

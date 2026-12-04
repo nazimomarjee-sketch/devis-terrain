@@ -304,7 +304,7 @@
     // Un seul bouton Nouveau devis, visible directement après l'objectif.
     const flottant=app.querySelector('.fab');
     if(flottant)flottant.remove();
-    const premier=app.querySelector('.v23-prochaine');
+    const premier=app.querySelector('.v23-aujourdhui, .v23-prochaine');
     const btn=h('a',{class:'v31-nouveau-devis',href:'#/nouveau'},
       h('span',{class:'v31-plus'},'+'),
       h('span',{},h('strong',{},'NOUVEAU DEVIS'),

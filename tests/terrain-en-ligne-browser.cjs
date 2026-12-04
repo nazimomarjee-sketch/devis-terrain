@@ -20,6 +20,10 @@ test('un ancien cache reste actif, mais la nouvelle entrée ouvre vrais menus et
     if(rp.startsWith('/api/')||rp.startsWith('/auth/')){
       apis.push(rp);
       if(rp==='/auth/airtable/session')return send({disponible:true,active:true,secondesRestantes:120,fournisseur:'cloudflare'});
+      if(rp==='/api/accueil/aujourdhui')return send({source:'Airtable',date:'2026-12-04',
+        actions:[{compte:'Garage test livraison',type:'Livraison',suite:'Récupérer le produit au dépôt'},
+          {compte:'Garage test rappel',type:'Relance',suite:'Vérifier la prochaine action'}],
+        laurent:{etat:'prevu',garage:'Garage test Laurent',zone:'93',nombre:4}});
       if(rp==='/api/charlie/portefeuille')return send({source:'airtable_import_ebp',nature:'portefeuille_non_factures',controle:'a_controler',
         depuis:2026,anneeFichier:2026,arreteConnu:false,totalCentimes:1390000,decembreCentimes:61234,decembreProvisoire:true});
       if(rp==='/api/comptes-airtable')return send({fiches:[{id,nom,ville:'Ville fictive',statut:'Prospect'}],suite:null});
@@ -82,6 +86,14 @@ test('un ancien cache reste actif, mais la nouvelle entrée ouvre vrais menus et
     assert.doesNotMatch(jalon,/Indicatif/);
     assert.match(await page.locator('.v23-releve').innerText(),/de l’objectif de décembre/);
     assert.ok(apis.includes('/api/charlie/portefeuille'));
+    await page.getByRole('heading',{name:'Aujourd’hui',exact:true}).waitFor();
+    await page.getByText('Garage test livraison',{exact:true}).waitFor();
+    await page.getByText('Garage test rappel',{exact:true}).waitFor();
+    await page.getByText('Garage test Laurent',{exact:true}).waitFor();
+    assert.match(await page.locator('.v23-aujourdhui').innerText(),/Premier garage prévu par Laurent · passage non confirmé/);
+    assert.match(await page.locator('.v23-aujourdhui').innerText(),/état non vérifié ici/);
+    assert.equal(await page.getByRole('textbox',{name:'Ta question à CHARLIE',exact:true}).count(),0);
+
     assert.ok(apis.includes('/api/comptes-airtable'));
     assert.equal(stale.isClosed(),false);
   } finally {await browser?.close(); await new Promise(r=>srv.close(r)); await fs.rm(old,{force:true,recursive:true});}

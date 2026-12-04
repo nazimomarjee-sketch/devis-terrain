@@ -20,7 +20,8 @@
     const card=h('section',{class:'carte v24-urgent'},h('strong',{},rappels.length+' suivi(s) produit à faire'),
       h('p',{class:'mut'},'Demandes et pistes réellement notées, non déduites des stocks clients.'),
       ...raccourcis);
-    const next=app.querySelector('.v23-prochaine');
-    if(next)next.after(card);else app.prepend(card);
+    const groupe=app.querySelector('.v23-jour-rappels');
+    if(groupe){card.classList.remove('carte');groupe.append(card);}
+    else {const next=app.querySelector('.v23-prochaine');if(next)next.after(card);else app.prepend(card);}
   };
 })();

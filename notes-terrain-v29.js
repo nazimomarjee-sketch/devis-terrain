@@ -245,7 +245,7 @@
   pageAccueil=async function(){
     await ancienAccueil();
     if((location.hash||'#/')!=='#/')return;
-    const bloc=app.querySelector('.v23-prochaine');
+    const bloc=app.querySelector('.v23-aujourdhui, .v23-prochaine');
     if(!bloc)return;
     const garages=await getAll('clients');
     const dus=garages.reduce((s,c)=>s+notesDe(c).filter(estEchue).length,0);

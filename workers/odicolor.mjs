@@ -5,6 +5,7 @@ import portefeuille from '../scripts/portefeuille-airtable.cjs';
 import {CHEMIN_TARIF_CARSYSTEM,lireTarifCarsystem} from './carsystem-tarif.mjs';
 import {CHEMIN_TERRAIN,selectionEnLigne,htmlEnLigne} from './terrain-en-ligne.mjs';
 import {ajouterArretsVerifies} from './laurent-arrets.mjs';
+import {CHEMIN_AUJOURDHUI,lireAccueilAujourdhui} from './accueil-aujourdhui.mjs';
 import {lireComptes,lirePhotos,routeComptes,routePhotos} from './photos-airtable.mjs';
 
 const CERTS='/cdn-cgi/access/certs';
@@ -117,11 +118,14 @@ export function construireWorker({transport=(...a)=>fetch(...a),maintenant=Date.
         const comptesAutorises=(photosAutorisees||env.ODICOLOR_AIRTABLE_COMPTES_ACTIFS==='oui')&&/^tbl[A-Za-z0-9]{14}$/.test(env.ODICOLOR_AIRTABLE_COMPTES||'');
         const com=comptesAutorises?routeComptes(path):null;
         const photo=photosAutorisees?routePhotos(path):null;
-        if(!date&&path!==BRIEF&&path!==PORT&&!photo&&!com)return json({erreur:'Introuvable.'},404);
+        if(!date&&path!==BRIEF&&path!==PORT&&path!==CHEMIN_AUJOURDHUI&&!photo&&!com)return json({erreur:'Introuvable.'},404);
         // I/O et caches d'application propres à cette requête; aucune donnée métier ne sort du Worker avant vérification.
         const client=planning.creerClient({base:env.ODICOLOR_AIRTABLE_BASE,jeton:env.ODICOLOR_AIRTABLE_READ_TOKEN,
           patVerifie:env.ODICOLOR_AIRTABLE_READ_VERIFIE==='oui',transport:sansRedirection,maintenant});
-        const r=com ? await lireComptes(com,{
+        const r=path===CHEMIN_AUJOURDHUI ? await lireAccueilAujourdhui({
+          client,config:env.ODICOLOR_ACCUEIL_AIRTABLE_CONFIG,maintenant,
+          planning:planning.creerPlanning({table:env.ODICOLOR_AIRTABLE_TOURNEES,client,maintenant})}) :
+          com ? await lireComptes(com,{
           client,table:env.ODICOLOR_AIRTABLE_COMPTES,photosAutorisees,
           travailAutorise:env.ODICOLOR_AIRTABLE_FICHES_DETAIL_ACTIF==='oui',
           tablesLiees:{contacts:env.ODICOLOR_AIRTABLE_CONTACTS,visites:env.ODICOLOR_AIRTABLE_VISITES},maintenant}) :

@@ -282,7 +282,7 @@
   pageAccueil=async function(){
     await accueilAvant();
     if((location.hash||'#/')!=='#/')return;
-    const bloc=app.querySelector('.v23-prochaine');
+    const bloc=app.querySelector('.v23-aujourdhui, .v23-prochaine');
     const link=h('a',{class:'v35-accueil',href:'#/agent'},
       h('span',{},h('strong',{},'Mon assistant · Agent 01'),
         h('small',{},'Actions du jour · Analyse Claude à la demande')),

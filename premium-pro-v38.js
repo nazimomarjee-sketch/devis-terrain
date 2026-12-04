@@ -276,27 +276,19 @@
     await homeAvant();
     if((location.hash||'#/')!=='#/')return;
     const objectif=app.querySelector('.v23-objectif');
-    const action=app.querySelector('.v23-prochaine');
-    const rappels=app.querySelector('.v23-rappels');
-    const produitsDus=app.querySelector('.v24-urgent');
-    const tournee=app.querySelector('.v49-tournee');
+    const aujourdHui=app.querySelector('.v23-aujourdhui');
     const devis=app.querySelector('.v31-nouveau-devis')||lien('#/nouveau','Préparer un devis','v23-lien-calme');
     const note=app.querySelector('.v29-home-note');
     const nouveau=app.querySelector('.v30-new-link');
     const produits=app.querySelector('.v23-produits');
     const activite=app.querySelector('.v23-raccourcis');
     const charlie=lien('#/charlie','Parler à CHARLIE','v23-lien-calme v23-charlie');
-    if(!action)return;
+    if(!aujourdHui)return;
     objectif?.classList.add('v38-objectif');
     const titreAccueil=h('div',{class:'v38-accueil-hero'},
       h('div',{class:'v38-accueil-rayon','aria-hidden':'true'}),h('strong',{},'Mon terrain'));
-    const principaux=h('div',{class:'v23-accueil-simple'},titreAccueil,objectif,charlie,action,rappels,tournee,
+    const principaux=h('div',{class:'v23-accueil-simple'},titreAccueil,aujourdHui,objectif,charlie,
       h('details',{class:'carte v23-plus-actions'},h('summary',{},'Plus d’actions'),note,nouveau,devis,produits,activite));
-    if(produitsDus&&rappels){
-      rappels.querySelector('p')?.remove();
-      produitsDus.classList.remove('carte');
-      rappels.append(produitsDus);
-    }
     const sousTitre=devis.querySelector('small');
     if(sousTitre)sousTitre.textContent='Choisir un garage';
     const titre=devis.querySelector('strong');

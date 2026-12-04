@@ -150,24 +150,121 @@
     return out;
   }
 
-  function carteAction(actions){
-    const a=actions[0];
-    return h('section',{class:'carte v23-prochaine','aria-labelledby':'acc-action-titre'},
-      h('h2',{id:'acc-action-titre'},'À faire en premier'),
-      a?[h('div',{class:'v23-client'},a.titre),p(a.description,'v23-description'),
-        lien(a.url,a.bouton,'v23-primary v23-lien-calme'),h('details',{class:'v23-preuve'},
-          h('summary',{},'Pourquoi cette priorité ?'),p(a.justification))]
-        :[p('Aucune priorité remontée par les données disponibles.'),lien('#/clients','Voir les garages','v23-primary v23-lien-calme')]);
+  let lectureDuJour=null;
+  const estAccueil=()=>!location.hash||location.hash==='#/';
+  const fermerLecture=()=>lectureDuJour?.suspendre();
+  const actualiserJour=()=>{
+    if(!estAccueil()||!lectureDuJour)return;
+    if(lectureDuJour.jour!==jourLocal(new Date())){fermerLecture();void pageAccueil().catch(()=>{});}
+    else void lectureDuJour.charger();
+  };
+  addEventListener('hashchange',()=>{if(!estAccueil())fermerLecture();});
+  addEventListener('pagehide',fermerLecture);
+  addEventListener('offline',fermerLecture);
+  addEventListener('online',actualiserJour);
+  addEventListener('pageshow',actualiserJour);
+  document.addEventListener('visibilitychange',()=>document.hidden?fermerLecture():actualiserJour());
+
+  async function lireJour(signal){
+    try{
+      const r=await fetch('/api/accueil/aujourdhui',{method:'GET',mode:'same-origin',credentials:'same-origin',cache:'no-store',
+        redirect:'error',headers:{Accept:'application/json'},signal:AbortSignal.any([signal,AbortSignal.timeout(14000)])});
+      if(!r.ok||!r.body||!/^application\/json(?:;|$)/i.test(r.headers.get('Content-Type')||''))return null;
+      const flux=r.body.getReader(), dec=new TextDecoder('utf-8',{fatal:true});
+      let taille=0,txt='';
+      for(;;){
+        const {value,done}=await flux.read();if(done)break;
+        taille+=value.length;if(taille>10000){flux.cancel().catch(()=>{});return null;}
+        txt+=dec.decode(value,{stream:true});
+      }
+      const j=JSON.parse(txt+dec.decode());
+      if(j?.source!=='Airtable'||!dateValide(j.date)||(j.actions!==null&&(!Array.isArray(j.actions)||j.actions.length>12)))return null;
+      return j;
+    }catch{return null;}
   }
 
-  function carteRappels(actions){
-    const autres=actions.slice(1).filter(x=>x.rang!==3);
-    const ligne=x=>h('a',{class:'v23-next',href:x.url},
-      h('strong',{},x.titre),h('span',{},x.categorie),h('small',{},lim(x.description,120)));
-    return h('section',{class:'carte v23-rappels','aria-labelledby':'acc-rappels-titre'},
-      h('h2',{id:'acc-rappels-titre'},'Rappels'),
-      autres.length?autres.slice(0,2).map(ligne):p('Pas d’autre rappel dans tes données locales.'),
-      autres.length>2?h('details',{},h('summary',{},'Voir les autres rappels'),autres.slice(2).map(ligne)):null);
+  function ligneAction(a){
+    return h('a',{class:'v23-jour-lien',href:a.url},
+      h('strong',{},a.titre),h('small',{},a.description),h('small',{class:'v23-jour-source'},a.bouton));
+  }
+
+  function carteAujourdHui(actions,prochain,plan,jour,planCharlie){
+    fermerLecture();
+    lectureDuJour=null;
+    const urgences=actions.filter(a=>a.rang<=.8);
+    const relances=actions.filter(a=>a.rang>=1&&a.rang!==3);
+    const nav=h('a',{class:'v23-jour-lien',href:'#/tournee'},'Voir ma tournée');
+    const etape=h('div',{class:'v23-jour-suivant'});
+    const echeances=h('div',{class:'v23-jour-a-distance'});
+    const rappels=h('div',{class:'v23-jour-rappels'});
+    const section=h('section',{class:'carte v23-aujourdhui','aria-labelledby':'acc-jour-titre'},
+      h('h2',{id:'acc-jour-titre'},'Aujourd’hui'),
+      h('div',{class:'v23-jour-groupe'},
+        h('h3',{},'Urgences et échéances'),
+        urgences[0]?ligneAction(urgences[0]):null,
+        urgences.length>1?h('details',{},h('summary',{},'Autres priorités signalées'),urgences.slice(1).map(ligneAction)):null,
+        echeances),
+      h('div',{class:'v23-jour-groupe'},h('h3',{},'Relances et suivis'),
+        relances[0]?ligneAction(relances[0]):null,
+        relances.length>1?h('details',{},h('summary',{},'Autres rappels'),relances.slice(1).map(ligneAction)):null,
+        rappels,
+        !relances.length?p('Aucune relance datée dans les données locales.'):null),
+      h('div',{class:'v23-jour-groupe'},h('h3',{},'Prochain garage'),etape,nav));
+    const local=plan&&(plan.termine||(Array.isArray(plan.ids)&&plan.ids.length>0));
+    const ordreCharlie=!local&&planCharlie?.jour===jour&&Boolean(planCharlie.plan?.valideLe)&&Array.isArray(planCharlie.plan.ordre)?planCharlie.plan.ordre:null;
+    const terminesCharlie=[planCharlie?.faits,planCharlie?.retires].flatMap(x=>Array.isArray(x)?x:[]);
+    const compteCharlie=ordreCharlie?.find(x=>x&&Number.isSafeInteger(x.garageId)&&x.garageId>0&&
+      !terminesCharlie.some(id=>Number(id)===x.garageId)&&
+      typeof x.nom==='string'&&x.nom.trim());
+    if(prochain)etape.append(h('a',{class:'v23-jour-lien',href:'#/client/'+prochain.c.id},
+      h('strong',{},prochain.c.nom),h('small',{},'Tournée du téléphone · arrêt '+(plan.ids.indexOf(prochain.c.id)+1)+' sur '+plan.ids.length)));
+    else if(compteCharlie)etape.append(h('a',{class:'v23-jour-lien',href:'#/client/'+compteCharlie.garageId},
+      h('strong',{},lim(compteCharlie.nom,160)),h('small',{},'Tournée CHARLIE validée sur ce téléphone')));
+    else if(local||ordreCharlie)etape.append(p('Aucun garage restant dans ta tournée du téléphone.'));
+    else etape.append(p('Pas de tournée enregistrée sur ce téléphone pour aujourd’hui.'));
+    const enligne=Boolean(window.ODICOLOR_PWA?.terrainEnLigne&&window.CharliePrive);
+    if(!enligne){if(!urgences.length)echeances.append(p('Aucune urgence signalée sur ce téléphone.'));return section;}
+    let controle=null, fait=false;
+    const actif=()=>section.isConnected&&estAccueil()&&!document.hidden&&navigator.onLine;
+    function afficher(j){
+      const relancesD=j?.actions?.filter(x=>x?.type==='Relance')||[];
+      const note=items=>items.slice(0,12).flatMap(x=>{
+        if(!x||typeof x.compte!=='string'||!x.compte.trim())return [];
+        return [h('div',{class:'v23-jour-info'},h('strong',{},lim(x.compte,150)),
+          h('small',{},[lim(x.type,48),lim(x.suite,220)].filter(Boolean).join(' · ')),
+          h('small',{class:'v23-jour-source'},'Échéance Airtable du jour · état non vérifié ici'))];
+      });
+      const duJour=note(j?.actions?.filter(x=>x?.type!=='Relance')||[]);
+      const lignes=duJour.slice(0,1);
+      if(duJour.length>1)lignes.push(h('details',{},h('summary',{},'Autres échéances du jour'),duJour.slice(1)));
+      if(!duJour.length&&!urgences.length)lignes.push(p(j?.actions?'Aucune urgence ou autre échéance du jour dans les sources consultées.':
+          'Échéances Airtable non disponibles.'));
+      echeances.replaceChildren(...lignes);
+      rappels.replaceChildren(...note(relancesD));
+      if(!local&&!ordreCharlie){
+        const l=j?.laurent;
+        const suit=l?.etat==='prevu'&&typeof l.garage==='string'&&l.garage.trim();
+        nav.href=suit?'#/charlie':'#/tournee';
+        nav.textContent=suit?'Ouvrir la feuille de Laurent':'Voir ma tournée';
+        etape.replaceChildren(suit?h('div',{class:'v23-jour-info'},h('strong',{},lim(l.garage,160)),
+          h('small',{},'Premier garage prévu par Laurent · passage non confirmé')):
+          p(l?.etat==='absente'?'Aucune tournée Laurent enregistrée pour aujourd’hui.':l?.etat==='conflit'?'Feuilles de Laurent en conflit : ordre à vérifier.':'Planning Laurent non disponible.'));
+      }
+    }
+    const prive=window.CharliePrive.panneau({h,actif,aujourdhui:()=>jour,effacerDialogue:()=>{fait=false;afficher(null);}});
+    async function charger(){
+      if(controle||fait||!actif())return;
+      const c=controle=new AbortController();
+      try{
+        const j=await prive.lancer(lireJour,c.signal);
+        if(c.signal.aborted||controle!==c||!actif())return;
+        if(j?.date!==jour){afficher(null);return;}
+        fait=true;afficher(j);
+      }finally{if(controle===c)controle=null;}
+    }
+    lectureDuJour={jour,charger,suspendre(){controle?.abort();controle=null;prive.couper();}};
+    afficher(null);
+    return section;
   }
 
   function rechercheProduits(rapport){
@@ -212,22 +309,20 @@
   }
 
   pageAccueil=async function (){
-    const [dv,cl,pc,tours,rapport,caStore]=await Promise.all([
-      getAll('devis'),getAll('clients'),lirePC(),lireTournees(),get('meta','rapport_articles'),get('meta','caFacture')]);
+    const [dv,cl,pc,tours,rapport,caStore,planCharlie]=await Promise.all([
+      getAll('devis'),getAll('clients'),lirePC(),lireTournees(),get('meta','rapport_articles'),get('meta','caFacture'),get('meta','charlieTournee')]);
     const now=new Date(), JN=['Dimanche','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi'];
     const actions=candidats(dv,cl,pc,tours);
+    if(!estAccueil())return;
+    const jour=jourLocal(now);
     montrer('Bonjour, '+(S.accueilNom||'Mr Omarjee'),
       carteObjectif(dv,pc,now,caStore,cl),
-      carteAction(actions),
-      carteRappels(actions),
-      (()=>{const plan=tours&&tours[jourLocal(now)], ids=plan&&Array.isArray(plan.ids)?plan.ids:[], faits=ids.filter(id=>(plan.res||{})[id]).length;
-        return h('section',{class:'carte v49-tournee'},h('strong',{},'Ma tournée'),
-          p(ids.length ? faits+' traité(s) · '+(ids.length-faits)+' restant(s)' : 'Aucune tournée préparée.'),
-          lien('#/tournee',ids.length?'Voir toute la tournée':'Préparer ma tournée'))})(),
+      carteAujourdHui(actions,prochaineTournee(cl,dv,{tournees:tours},now),tours?.[jour],jour,planCharlie),
       rechercheProduits(rapport),
       raccourcis(dv,pc),
       h('div',{class:'fab noprint'},h('a',{class:'btn gros noir',href:'#/nouveau'},'+ Nouveau devis')),
       h('div',{style:'height:85px'}));
+    void lectureDuJour?.charger();
     const sous=$('#sous');if(sous)sous.textContent=JN[now.getDay()]+' '+now.toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'})+' · Terrain';
   };
 

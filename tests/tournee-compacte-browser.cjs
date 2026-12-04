@@ -62,12 +62,15 @@ test('formes cohérentes : mêmes rayons pour cartes, boutons et champs sur tout
 });
 test('accueil : objectif puis action, tournée résumée ; grandes polices à 200 % sur les trois parcours',async()=>{
   const {context,page,errs}=await ouvrir();
-  await page.goto(origin+'/#/');await page.locator('.v49-tournee').waitFor();
-  assert.equal(await page.locator('.v49-tournee').getByRole('link',{name:'Voir toute la tournée'}).count(),1);
-  assert.equal(await page.locator('.v49-tournee .t-ligne').count(),0);
-  // Le résumé est rendu avant la fin des adaptations asynchrones de l’accueil.
-  await page.locator('.v23-objectif.v38-objectif + .v23-charlie + .v23-prochaine').waitFor({state:'attached'});
-  assert.equal(await page.locator('.v23-objectif + .v23-charlie + .v23-prochaine').count(),1);
+  await page.goto(origin+'/#/');await page.getByRole('heading',{name:'Aujourd’hui',exact:true}).waitFor();
+  const aujourdHui=page.locator('.v23-aujourdhui');
+  assert.match(await aujourdHui.getByRole('link',{name:/GARAGE FICTIF NUMERO 1/}).innerText(),/arrêt 1 sur 8/);
+  await page.evaluate(async()=>{const t=await lireTournees();t[aujourdhui()].res={2:'vu'};await ecrireTournees(t);});
+  await page.reload();
+  await aujourdHui.getByRole('heading',{name:'Aujourd’hui',exact:true}).waitFor();
+  assert.match(await aujourdHui.getByRole('link',{name:/GARAGE FICTIF NUMERO 1/}).innerText(),/arrêt 1 sur 8/);
+  assert.equal(await aujourdHui.getByRole('link',{name:'Voir ma tournée',exact:true}).count(),1);
+  assert.equal(await page.locator('.v23-aujourdhui + .v23-objectif.v38-objectif + .v23-charlie').count(),1);
   await page.addStyleTag({content:'html{font-size:200%!important}'});
   for(const hash of ['#/','#/tournee','#/visite/1']) {
     await page.goto(origin+'/'+hash);await page.waitForTimeout(250);
@@ -89,15 +92,15 @@ test('accueil compact : CA et action visibles sans défiler, vide ou avec une to
     await page.goto(origin+'/#/');await page.locator('.v38-accueil-hero').waitFor();
     const m=await page.evaluate(()=>{
       const box=s=>document.querySelector(s).getBoundingClientRect();
-      return {bandeau:box('.v38-accueil-hero').height,ca:box('.v23-objectif').height,bouton:box('.v23-primary').bottom,nav:box('.onglets').top,
+      return {bandeau:box('.v38-accueil-hero').height,ca:box('.v23-objectif').height,bouton:box('.v23-aujourdhui a[href="#/tournee"]').bottom,nav:box('.onglets').top,
         photo:getComputedStyle(document.querySelector('.v38-accueil-hero')).backgroundImage.includes('data:image/webp'),
         fondu:getComputedStyle(document.querySelector('.v38-accueil-hero')).backgroundImage.includes('linear-gradient'),
         overflow:document.documentElement.scrollWidth-document.documentElement.clientWidth,
-        petits:[...document.querySelectorAll('.v23-objectif summary,.v23-objectif a,.v23-prochaine summary,.v23-primary')].map(e=>e.getBoundingClientRect()).filter(b=>b.height>0&&(b.height<48||b.width<48)).length};
+        petits:[...document.querySelectorAll('.v23-objectif summary,.v23-objectif a,.v23-aujourdhui summary,.v23-jour-lien')].map(e=>e.getBoundingClientRect()).filter(b=>b.height>0&&(b.height<48||b.width<48)).length};
     });
     assert.ok(m.bandeau<=120,'bandeau : '+m.bandeau);assert.ok(m.ca<=164,'CA et trois jalons compacts : '+m.ca);assert.ok(m.bouton<=m.nav,'action cachée : '+JSON.stringify(m));
     assert.equal(m.photo,true);assert.equal(m.fondu,true);assert.equal(m.petits,0);assert.ok(m.overflow<=0);
-    assert.deepEqual(await page.locator('.v23-accueil-simple h2').allTextContents(),['CA facturé HT ce mois','À faire en premier','Rappels']);
+    assert.deepEqual(await page.locator('.v23-accueil-simple h2').allTextContents(),['Aujourd’hui','CA facturé HT ce mois']);
     assert.equal(await page.locator('.v23-jalons li').count(),3);
     assert.match(await page.locator('.v23-jalons li').last().innerText(),/20\s000\s*€/);
     assert.equal(await page.locator('.v23-accueil-simple a[href="#/tournee"]').count(),1);
@@ -105,7 +108,8 @@ test('accueil compact : CA et action visibles sans défiler, vide ou avec une to
     assert.equal(await page.getByRole('link',{name:'Parler à CHARLIE',exact:true}).getAttribute('href'),'#/charlie');
     const acces=await page.getByRole('link',{name:'Parler à CHARLIE',exact:true}).boundingBox();
     assert.ok(acces&&acces.height>=48&&acces.width>=160,'accès CHARLIE assez visible pour le toucher');
-    assert.ok(acces.y+acces.height<m.bouton&&acces.y+acces.height<m.nav,'accès avant l’action et au-dessus de la barre mobile');
+    assert.ok(acces.y>=m.bouton,'accès CHARLIE conservé sous le tableau du jour et le CA');
+    assert.equal(await page.locator('.v23-aujourdhui h3').count(),3);
     assert.equal(await page.locator('.v49-ca-details').evaluate(e=>e.open),false);
     await page.getByLabel('Détails du CA facturé',{exact:true}).click();await page.getByText(/Source : factures et avoirs HT saisis/).waitFor();
     if(vide&&w===412&&process.env.ODICOLOR_CAPTURE_DIR){fs.mkdirSync(process.env.ODICOLOR_CAPTURE_DIR,{recursive:true});await page.screenshot({path:path.join(process.env.ODICOLOR_CAPTURE_DIR,'accueil-compact.png')});}
