@@ -8,10 +8,9 @@ function dateValide(date) {
 }
 function json(statut, corps) { return { statut, corps }; }
 const indispo = () => json(503, { erreur: 'Planning Airtable indisponible.' });
-function creerPlanning({ base, table, jeton, patVerifie = false, transport = fetch, maintenant = Date.now } = {}) {
-  const configure = /^app[A-Za-z0-9]{14}$/.test(base || '') && /^tbl[A-Za-z0-9]{14}$/.test(table || '') &&
+function creerClient({ base, jeton, patVerifie = false, transport = fetch, maintenant = Date.now } = {}) {
+  const configure = /^app[A-Za-z0-9]{14}$/.test(base || '') &&
     typeof jeton === 'string' && /^[A-Za-z0-9._-]{20,250}$/.test(jeton);
-  const cache = new Map(), attente = new Map();
   let dernierControle = 0;
   let verification = null;
   async function get(url) {
@@ -37,18 +36,29 @@ function creerPlanning({ base, table, jeton, patVerifie = false, transport = fet
     })().finally(() => { verification = null; });
     return verification;
   }
+  async function table(id, { champs, maximum, formule }) {
+    if (!configure || !/^tbl[A-Za-z0-9]{14}$/.test(id || '')) throw new Error('Lecture désactivée');
+    await portee();
+    const url = new URL('https://api.airtable.com/v0/' + base + '/' + id);
+    for (const champ of champs) url.searchParams.append('fields[]', champ);
+    url.searchParams.set('maxRecords', String(maximum));
+    if (formule) url.searchParams.set('filterByFormula', formule);
+    const retour = await get(url);
+    if (!Array.isArray(retour.records) || retour.offset) throw new Error('Réponse incomplète');
+    return retour.records;
+  }
+  return { table };
+}
+function creerPlanning({ table, client, maintenant = Date.now, ...options } = {}) {
+  const service = client || creerClient({ ...options, maintenant });
+  const cache = new Map(), attente = new Map();
   async function lire(date) {
     try {
-      await portee();
-      const url = new URL('https://api.airtable.com/v0/' + base + '/' + table);
-      for (const champ of CHAMPS) url.searchParams.append('fields[]', champ);
-      url.searchParams.set('maxRecords', '2');
-      url.searchParams.set('filterByFormula', 'AND({Date}, DATETIME_FORMAT({Date}, "YYYY-MM-DD")="' + date + '", LEFT({Tournée}, 10)="Laurent | ")');
-      const d = await get(url);
-      if (!Array.isArray(d.records) || d.offset) return indispo();
-      if (d.records.length === 0) return json(404, { erreur: 'Aucune tournée Laurent pour cette date.' });
-      if (d.records.length !== 1) return json(409, { erreur: 'Plusieurs tournées pour cette date : planning à vérifier.' });
-      const f = d.records[0]?.fields;
+      const records = await service.table(table, { champs: CHAMPS, maximum: 2,
+        formule: 'AND({Date}, DATETIME_FORMAT({Date}, "YYYY-MM-DD")="' + date + '", LEFT({Tournée}, 10)="Laurent | ")' });
+      if (records.length === 0) return json(404, { erreur: 'Aucune tournée Laurent pour cette date.' });
+      if (records.length !== 1) return json(409, { erreur: 'Plusieurs tournées pour cette date : planning à vérifier.' });
+      const f = records[0]?.fields;
       if (!f || f.Date !== date || !/^Laurent \| /.test(f['Tournée'] || '') || !/^\d{2}(?:\/\d{2})?$/.test(f.Zone || '') || typeof f['Comptes prévus'] !== 'string') return indispo();
       const lignes = f['Comptes prévus'].split(/\r?\n/).map(x => x.trim()).filter(Boolean);
       if (lignes.length < 1 || lignes.length > 35 || lignes.some((x, i) => !x.startsWith(`${i+1}. `))) return indispo();
@@ -63,7 +73,6 @@ function creerPlanning({ base, table, jeton, patVerifie = false, transport = fet
   }
   return async date => {
     if (!dateValide(date)) return json(400, { erreur: 'Date invalide.' });
-    if (!configure) return indispo();
     const rec = cache.get(date);
     if (rec && maintenant() < rec.expire) return rec.reponse;
     if (attente.has(date)) return attente.get(date);
@@ -80,4 +89,39 @@ function creerPlanning({ base, table, jeton, patVerifie = false, transport = fet
     return p;
   };
 }
-module.exports = { creerPlanning, dateValide };
+const ETAPES_ACTIVES = ['Qualification', 'Audit', 'Démonstration', 'Offre', 'Négociation'];
+const CHAMPS_BRIEF = ['Opportunité', 'Établissement', 'Étape', 'Prochaine action'];
+const petiteChaine = (x, max) => typeof x === 'string' && x.length <= max ? x.trim() : null;
+function creerBriefing({ client, opportunitesId, importsId, maintenant = Date.now }) {
+  let cache, attente;
+  return async () => {
+    if (cache && maintenant() < cache.expire) return cache.reponse;
+    if (attente) return attente;
+    const reponseIndisponible = () => json(503, { erreur: 'Briefing Airtable indisponible.' });
+    attente = (async () => {
+      try {
+        const [opp, lots] = await Promise.all([
+          client.table(opportunitesId, { champs: CHAMPS_BRIEF, maximum: 41,
+            formule: 'OR(' + ETAPES_ACTIVES.map(e => '{Étape}="' + e + '"').join(',') + ')' }),
+          client.table(importsId, { champs: ['Type export', 'Statut contrôle'], maximum: 1,
+            formule: 'AND({Statut contrôle}="Validé",{Type export}="Factures / avoirs")' }).catch(() => null),
+        ]);
+        if (opp.length > 40) return reponseIndisponible();
+        const opportunites = opp.map(r => {
+          const f = r.fields;
+          const nom = petiteChaine(f?.['Opportunité'], 220), compte = petiteChaine(f?.['Établissement'], 220), etape = f?.['Étape'];
+          if (!nom || !compte || !ETAPES_ACTIVES.includes(etape)) throw new Error('Enregistrement incomplet');
+          const note = typeof f['Prochaine action'] === 'string' ? f['Prochaine action'].replace(/\s*\[CHARLIE:opp:[a-z0-9-]+\]\s*$/i, '') : null;
+          return { nom, compte, etape, prochaineAction: petiteChaine(note, 800) };
+        });
+        const importe = !lots ? null : lots.length === 0 ? false : lots[0]?.fields?.['Statut contrôle'] === 'Validé' &&
+          lots[0]?.fields?.['Type export'] === 'Factures / avoirs' ? true : null;
+        const reponse = json(200, { source: 'Airtable', luA: new Date(maintenant()).toISOString(), opportunites, finances: { importe }, objectifCents: 2000000 });
+        cache = { reponse, expire: maintenant() + 120000 };
+        return reponse;
+      } catch { return reponseIndisponible(); }
+    })().finally(() => { attente = null; });
+    return attente;
+  };
+}
+module.exports = { creerClient, creerPlanning, creerBriefing, dateValide };

@@ -6,7 +6,7 @@
    Protection : comparaison à temps constant, 5 échecs/minute/adresse puis blocage, X-Robots-Tag noindex, aucune liste de répertoire. */
 const http = require('node:http'), fs = require('node:fs'), path = require('node:path'), crypto = require('node:crypto');
 const { isIP } = require('node:net');
-const { creerPlanning } = require('./tournee-airtable.cjs');
+const { creerClient, creerPlanning, creerBriefing } = require('./tournee-airtable.cjs');
 const RACINE = path.resolve(__dirname, '..');
 const release = JSON.parse(fs.readFileSync(path.join(RACINE, 'pwa-release.json'), 'utf8'));
 const FICHIERS = new Set([...release.assets.map(a => a.path), 'index.html', 'sw.js', 'pwa-client.js', 'recuperation-v47.html', 'recuperation-v47.js']);
@@ -20,7 +20,7 @@ const PUBLICS = new Set(['manifest.webmanifest', 'icon-192.png', 'icon-512.png',
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json', '.json': 'application/json', '.svg': 'image/svg+xml' };
 const egal = (a, b) => { const x = crypto.createHash('sha256').update(String(a)).digest(), y = crypto.createHash('sha256').update(String(b)).digest(); return crypto.timingSafeEqual(x, y); };
 
-function creer({ user, pass, mode = 'demo-prive', journal = () => {}, planning, proxyRailway = false }) {
+function creer({ user, pass, mode = 'demo-prive', journal = () => {}, planning, briefing, proprietaireUnique = false, proxyRailway = false }) {
   if (!['demo-prive', 'terrain-prive'].includes(mode)) throw new Error('Mode de service inconnu.');
   if (!user || !pass || String(pass).length < 12) throw new Error('DEMO_USER et DEMO_PASS (12 caractères minimum) sont obligatoires : démarrage refusé.');
   const echecs = new Map();
@@ -56,12 +56,13 @@ function creer({ user, pass, mode = 'demo-prive', journal = () => {}, planning, 
     if (mode === 'terrain-prive' && chemin.startsWith('/api/')) {
       const headers = enTetes('application/json; charset=utf-8', { 'Cache-Control': 'private, no-store', Vary: 'Authorization' });
       const m = /^\/api\/tournee\/laurent\/(\d{4}-\d{2}-\d{2})$/.exec(chemin);
-      if (!m) { res.writeHead(404, headers); return res.end(); }
+      const cheminBriefing = chemin === '/api/charlie/briefing';
+      if (!m && !cheminBriefing) { res.writeHead(404, headers); return res.end(); }
       if (req.method !== 'GET') { res.writeHead(405, { ...headers, Allow: 'GET' }); return res.end(); }
       let resultat;
-      try { resultat = planning && await planning(m[1]); } catch (_) { /* aucun détail en réponse */ }
+      try { if (proprietaireUnique) resultat = cheminBriefing ? await briefing?.() : await planning?.(m[1]); } catch (_) { /* aucun détail en réponse */ }
       res.writeHead(resultat?.statut || 503, headers);
-      return res.end(JSON.stringify(resultat?.corps || { erreur: 'Planning Airtable indisponible.' }));
+      return res.end(JSON.stringify(resultat?.corps || { erreur: 'Accès aux données Airtable indisponible.' }));
     }
     if (!FICHIERS.has(nom)) { res.writeHead(404, enTetes('text/plain')); return res.end('Introuvable'); }
     const f = path.join(RACINE, nom); let octets; try { octets = fs.readFileSync(f); } catch (_) { res.writeHead(404, enTetes('text/plain')); return res.end('Introuvable'); }
@@ -73,6 +74,17 @@ function creer({ user, pass, mode = 'demo-prive', journal = () => {}, planning, 
 module.exports = { creer, FICHIERS, PUBLICS };
 if (require.main === module) {
   const port = Number(process.env.PORT) || 8080;
-  let s; try { s = creer({ user: process.env.DEMO_USER, pass: process.env.DEMO_PASS, mode: process.env.ODICOLOR_MODE || 'demo-prive', proxyRailway: process.env.ODICOLOR_PROXY_RAILWAY === 'oui', planning: creerPlanning({ base: process.env.ODICOLOR_AIRTABLE_BASE, table: process.env.ODICOLOR_AIRTABLE_TOURNEES, jeton: process.env.ODICOLOR_AIRTABLE_READ_TOKEN, patVerifie: process.env.ODICOLOR_AIRTABLE_READ_VERIFIE === 'oui' }) }); } catch (e) { console.error(e.message); process.exit(1); }
+  let s;
+  try {
+    const client = creerClient({ base: process.env.ODICOLOR_AIRTABLE_BASE, jeton: process.env.ODICOLOR_AIRTABLE_READ_TOKEN, patVerifie: process.env.ODICOLOR_AIRTABLE_READ_VERIFIE === 'oui' });
+    s = creer({
+      user: process.env.DEMO_USER, pass: process.env.DEMO_PASS, mode: process.env.ODICOLOR_MODE || 'demo-prive',
+      proxyRailway: process.env.ODICOLOR_PROXY_RAILWAY === 'oui',
+      // Ne pas activer si les identifiants Terrain sont partagés.
+      proprietaireUnique: process.env.ODICOLOR_TERRAIN_PROPRIETAIRE_UNIQUE === 'oui',
+      planning: creerPlanning({ table: process.env.ODICOLOR_AIRTABLE_TOURNEES, client }),
+      briefing: creerBriefing({ client, opportunitesId: process.env.ODICOLOR_AIRTABLE_OPPORTUNITES, importsId: process.env.ODICOLOR_AIRTABLE_IMPORTS_EBP }),
+    });
+  } catch (e) { console.error(e.message); process.exit(1); }
   s.listen(port, '0.0.0.0', () => console.log((process.env.ODICOLOR_MODE === 'terrain-prive' ? 'Espace de travail ODICOLOR prêt sur le port ' : 'Démonstration privée ODICOLOR prête sur le port ') + port + ' · version ' + release.id.slice(0, 12)));
 }

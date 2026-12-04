@@ -159,16 +159,43 @@
     delete etat.proposition; etat.curseur = 0; await sauverEtat(etat);
   }
 
-  // ----- dictée -----
-  function dicter(zone, bouton) {
-    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SR || !('processLocally' in SR.prototype)) { zone.focus(); toast('Dictée locale indisponible. Tu peux saisir ton rapport.'); return; }
-    const r = new SR(); r.processLocally = true; r.lang = 'fr-FR'; r.interimResults = false; r.continuous = true; bouton.textContent = '■ ARRÊTER LA DICTÉE';
-    r.onresult = (ev) => { for (let i = ev.resultIndex; i < ev.results.length; i++) if (ev.results[i].isFinal) zone.value = ((zone.value ? zone.value + ' ' : '') + ev.results[i][0].transcript.trim()).slice(0, 2000); };
-    const terminer = () => { if (dicteeActive === r) dicteeActive = null; bouton.textContent = '🎤 DICTER MON RAPPORT'; bouton._r = null; };
-    r.onend = terminer;
-    r.onerror = () => { terminer(); zone.focus(); toast('Dictée locale indisponible. Tu peux saisir ton rapport.'); };
-    bouton._r = r; dicteeActive = r; try { r.start(); } catch (e) { r.onerror(); }
+  // Dictée de visite : le même verrou local français que la conversation.
+  let dicteeRapport, generationDictee = 0, pageEnPause = false;
+  const audioActif = () => !pageEnPause && !document.hidden && location.hash === '#/charlie';
+  function arreterDictee() { ++generationDictee; dicteeRapport?.(); }
+  function cablerDictee(zone, bouton) {
+    if (typeof CharlieDialogue === 'undefined') return;
+    const voix = CharlieDialogue.voixLocale();
+    let prete = false, ecoute = false, controle = false;
+    const libelle = '🎤 DICTER MON RAPPORT';
+    const disponible = () => audioActif() && bouton.isConnected;
+    const fini = () => { ecoute = false; bouton.textContent = libelle; };
+    bouton.onclick = async () => {
+      if (!disponible() || controle) return;
+      zone.style.display = 'block';
+      if (ecoute) { if (!voix.terminerEcoute()) fini(); return; }
+      const courant = ++generationDictee;
+      if (!prete) {
+        controle = true;
+        bouton.textContent = 'VÉRIFICATION DU MICRO…';
+        const locale = await voix.verifier();
+        if (courant !== generationDictee || !disponible()) return;
+        controle = false; prete = locale;
+      }
+      const erreur = () => { fini(); if (disponible()) { zone.focus(); toast('Dictée locale indisponible. Tu peux saisir ton rapport.'); } };
+      if (!prete) return erreur();
+      // Vérifier encore après l'attente, puis couper l'autre micro ou la lecture juste avant la capture.
+      if (courant !== generationDictee || !disponible()) return;
+      dialogueUi?.interrompreAudio();
+      ecoute = true; bouton.textContent = '■ ARRÊTER LA DICTÉE';
+      if (!voix.ecouter({
+        recu:texte => {
+          if (courant === generationDictee && disponible()) zone.value = ((zone.value ? zone.value + ' ' : '') + texte).slice(0, 2000);
+        },
+        termine:fini, erreur
+      })) erreur();
+    };
+    dicteeRapport = () => { voix.annulerVerification(); voix.arreter(); controle = false; fini(); };
   }
 
   // ----- vérification des adresses (BAN, gratuit) : uniquement après confirmation, adresse seule sans nom -----
@@ -195,13 +222,35 @@
   // ----- affichage -----
   const fmtMin = (m) => (m >= 60 ? Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0') : m + ' min');
   const gros = (txt, fn, cls) => h('button', { class: 'btn charlie-b ' + (cls || ''), type: 'button', onclick: fn }, txt);
-  let dicteeActive;
-  function arreterDictee() { if (dicteeActive) { try { dicteeActive.abort(); } catch (_) {} dicteeActive = null; } }
-  addEventListener('hashchange', arreterDictee);
-  addEventListener('pagehide', arreterDictee);
+  let dialogueUi, generationRendu = 0;
+  function quitterVocal() {
+    ++generationRendu;
+    arreterDictee(); dicteeRapport = null;
+    dialogueUi?.fermer();
+    dialogueUi = undefined;
+  }
+  addEventListener('hashchange', () => { if (location.hash !== '#/charlie') quitterVocal(); });
+  addEventListener('pagehide', () => {
+    pageEnPause = true; ++generationRendu; arreterDictee(); dialogueUi?.fermer();
+    // L'interface et ses références existent toujours après une vraie restauration BFCache.
+  });
+  addEventListener('pageshow', () => { pageEnPause = false; });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { arreterDictee(); dialogueUi?.suspendre(); }
+  });
+  function blocDialogue() {
+    if (typeof CharlieDialogueUI === 'undefined') return null;
+    if (!dialogueUi) dialogueUi = CharlieDialogueUI.panneau({ h, avantAudio:arreterDictee, actif:audioActif,
+      lireLocal:async () => {
+        const [clients, tournee, tournees, factures] = await Promise.all([getAll('clients'), chargerEtat(), lireTournees(), lireMeta('caFacture', null)]);
+        return { auj:jourLocal(new Date()), clients, tournee, tournees,
+          calculerMois:typeof ODICOLOR_CA !== 'undefined' ? mois => ODICOLOR_CA.calculerMois(factures, mois) : null };
+      } });
+    return dialogueUi.zone;
+  }
   const navWaze = o => o && o.posQualite === 'gps' ? T.lienNavigation(o.pos, 'waze') : null;
   async function pageCharlie() {
-    arreterDictee();
+    const rendu = ++generationRendu;
     let etat = await chargerEtat(); const auj = jourLocal(new Date());
     const hier = etat && etat.jour !== auj;
     const redessiner = () => pageCharlie();
@@ -223,13 +272,12 @@
     // --- boutons
     const zoneRapport = h('textarea', { rows: 3, maxlength: 2000, placeholder: 'Rapport de visite (dicté ou saisi)…', 'aria-label': 'Rapport de visite', style: 'display:none;width:100%' });
     const bDicter = h('button', { class: 'btn charlie-b sec', type: 'button' }, '🎤 DICTER MON RAPPORT');
-    bDicter.onclick = () => { zoneRapport.style.display = 'block'; if (bDicter._r) { bDicter._r.stop(); return; } dicter(zoneRapport, bDicter); };
     const attente = h('p', { class: 'mut', role: 'status', hidden: true }, 'CHARLIE prépare la tournée et vérifie la feuille de Laurent…');
     let occupee = false;
     const occupe = async (fn) => {
       if (occupee) return;
       occupee = true;
-      if (bDicter._r) bDicter._r.stop();
+      arreterDictee();
       try { await fn(); redessiner(); }
       catch (e) { toast('CHARLIE : ' + e.message + ' — la tournée habituelle reste disponible.', true); }
       finally { occupee = false; }
@@ -306,8 +354,11 @@
     }
     const lecons = T.enseignements(await lireMeta('charlieJournal', null)).slice(0, 5);
     const appris_ = lecons.length ? h('details', { class: 'carte' }, h('summary', {}, 'Ce que CHARLIE a appris (' + lecons.length + ')'), lecons.map((l) => h('div', { class: 'charlie-lg' }, h('small', {}, '• ' + l.message + ' (n=' + l.n + ', ' + l.confiance + ')'))), h('small', { class: 'mut' }, 'Propositions seulement : rien n’est modifié sans ton accord.')) : null;
-    if (location.hash !== '#/charlie') return;
-    montrer('Ma tournée', encart, pastille, aConfirmer, entete, prop, attente, grille, zoneRapport, barre, liste, tot, bilan, matin, soir, objectif, appris_, reglages_, h('a', { class: 'btn sec', href: '#/tournee' }, 'Tournée habituelle (inchangée)'));
+    if (rendu !== generationRendu || pageEnPause || location.hash !== '#/charlie') return;
+    // L'ancien bouton est resté utilisable pendant les lectures. Garder son arrêt jusqu'au remplacement, sans await.
+    arreterDictee(); dicteeRapport = null;
+    cablerDictee(zoneRapport, bDicter);
+    montrer('Ma tournée', encart, pastille, aConfirmer, entete, blocDialogue(), prop, attente, grille, zoneRapport, barre, liste, tot, bilan, matin, soir, objectif, appris_, reglages_, h('a', { class: 'btn sec', href: '#/tournee' }, 'Tournée habituelle (inchangée)'));
   }
   function bloc_proposition(etat, redessiner, occupe) {
     const p = etat.proposition;

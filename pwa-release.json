@@ -1,5 +1,5 @@
 {
-  "id": "0d8d60d61843b2ac9f2a592612134cbb17aaf0585e37fe33c0e47eae06a65d18",
+  "id": "25412801495680361cbb710db11dd7f9a9e0b3de96b5d848fe55a2616d018ebd",
   "assets": [
     {
       "path": "accueil-v23.css",
@@ -98,6 +98,14 @@
       "sha256": "d74d2eb294f8cc4263e5d6933e4a52545767ba5628f458859d849c77295d2758"
     },
     {
+      "path": "charlie-dialogue-ui-v51.js",
+      "sha256": "4d7d166256fd3b9c3bb7e08d5c1a7ce1d4641f8227cfe57ce6e7172d3de8a800"
+    },
+    {
+      "path": "charlie-dialogue-v51.js",
+      "sha256": "805ddb29ed5e0f6c3e90843580e1de56fc0e65fd89347f615460fffe318192f0"
+    },
+    {
       "path": "charlie-laurent-v50.js",
       "sha256": "e12f67bcc6d8d12e0991026ea86b3a9aced6b174599e23c0c9644ff4b1bd840c"
     },
@@ -107,11 +115,11 @@
     },
     {
       "path": "charlie-tournee-v50.css",
-      "sha256": "7a477d18b5b43b93dfb2dd429723e74cabf13eb6cd7b35bcfe45dd8db1207c37"
+      "sha256": "7bd730d459b730625317d9aabaa6fab83e16e68ad06f1c48910156165c981b6f"
     },
     {
       "path": "charlie-tournee-v50.js",
-      "sha256": "ad92e6b74d17d60609bd384174cc7df4d56d57b74af2a036686ec9d4b0d6a914"
+      "sha256": "93a84906d9cf87668db431594e44dab9e5b7938849141bed6800631fd6f5c27c"
     },
     {
       "path": "cockpit-v48.js",
@@ -187,7 +195,7 @@
     },
     {
       "path": "index.html",
-      "sha256": "9644a4f4943bd942259ee850436bd12ab3fd39de12962863689ea88a5831b485"
+      "sha256": "2b806e3eac1cce505ca6212e9b2e3f319e2659850702cc7e130161402e6dfca9"
     },
     {
       "path": "logo-96.png",
@@ -231,7 +239,7 @@
     },
     {
       "path": "pwa-client.js",
-      "sha256": "967eb0e46526fd7ba2bf1644f73043923108bf8dabb506be5250cbf7c5b4bf72"
+      "sha256": "11e477b60c34a4ed27ccaed8e79a5c8297db7357b241f0da52137974a89cae16"
     },
     {
       "path": "rappels-produits-v24.js",
