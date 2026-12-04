@@ -15,8 +15,9 @@
       placeholder:'Mon briefing de ce matin', autocapitalize:'sentences', spellcheck:false, enterkeyhint:'send' });
     const fil = h('div', { class:'charlie-dialogue-fil', role:'log', 'aria-live':'polite', 'aria-label':'Conversation' });
     const statut = h('p', { class:'mut', role:'status' });
+    const attente = h('p', { class:'mut', role:'status', hidden:true }, 'CHARLIE consulte…');
     const bouton = (lib, action, classe = 'sec') => h('button', { type:'button', class:'btn charlie-dialogue-b ' + classe, onclick:action }, lib);
-    const envoyer = h('button', { type:'submit', class:'btn charlie-dialogue-b' }, 'Envoyer la question');
+    const envoyer = h('button', { type:'submit', class:'btn charlie-dialogue-b' }, 'Envoyer');
     const micro = bouton('Vérifier le micro local', actionMicro);
     const hautParleur = bouton('Écouter la réponse', actionLecture);
     const vider = bouton('Effacer la conversation locale', () => fermer(false));
@@ -32,13 +33,15 @@
       h('summary', {}, 'Lecture vocale locale facultative'),
       h('p', {class:'mut'}, 'Pour écouter les réponses sans envoyer le texte à un fournisseur. Ce téléchargement n’active pas le micro. Si le micro local du navigateur est indisponible, tu peux écrire ou utiliser la dictée de ton clavier si elle fonctionne hors connexion.'),
       packVoix, packStatut, documentsVoix()) : null;
-    const barre = h('div', { class:'charlie-dialogue-actions' }, micro, hautParleur);
+    const reglagesAudio = h('section', { class:'charlie-dialogue-reglages', 'aria-label':'Voix et historique de CHARLIE' },
+      h('h3', {}, 'Voix et historique'),
+      h('div', { class:'charlie-dialogue-actions' }, micro, hautParleur), statut, packOptions,
+      h('div', { class:'charlie-dialogue-actions' }, vider, fermerBouton));
+    const audioVisible = () => actif() && reglagesAudio.isConnected && reglagesAudio.closest('details')?.open;
     const formulaire = h('form', { class:'charlie-dialogue-form', onsubmit:e => { e.preventDefault(); demander(champ.value); } },
       h('label', { for:'charlie-question' }, 'Ta question'), champ, envoyer);
     const contenu = h('section', { id:'charlie-dialogue-contenu', class:'carte charlie-dialogue-carte', 'aria-label':'Parler à CHARLIE', hidden:true },
-      h('h2', {}, 'Parler à CHARLIE'),
-      h('p', { class:'mut' }, 'Lecture seule. La conversation et l’audio restent sur cet écran. Les relevés demandés sont lus en ligne, sans envoyer ta question.'),
-      fil, formulaire, barre, statut, packOptions, h('div', { class:'charlie-dialogue-actions' }, vider, fermerBouton));
+      h('h2', {}, 'Parler à CHARLIE'), fil, attente, formulaire);
     const entree = bouton('Parler à CHARLIE', ouvrir, 'gros');
     entree.setAttribute('aria-controls', contenu.id);
     entree.setAttribute('aria-expanded', 'false');
@@ -46,6 +49,9 @@
     function maj() {
       entree.setAttribute('aria-expanded', String(ouvert));
       contenu.hidden = !ouvert;
+      fil.setAttribute('aria-busy', String(chargement));
+      attente.hidden = !chargement;
+      vider.disabled = fermerBouton.disabled = !ouvert;
       envoyer.disabled = chargement || ecoute;
       champ.disabled = ecoute;
       packVoix.disabled = verification || ecoute || lecture || chargement;
@@ -101,17 +107,18 @@
       maj();
     }
     async function actionMicro() {
-      if (!ouvert || !actif() || chargement || verification || qualification === false) return;
+      if (!audioVisible() || chargement || verification || qualification === false) return;
+      if (!ouvert) ouvrir();
       if (qualification === null) {
         const generation = ++generationAudio;
         verification = true; maj();
         const v = await voix.verifier();
-        if (generation !== generationAudio || !ouvert || !actif()) return;
+        if (generation !== generationAudio || !ouvert || !audioVisible()) return;
         verification = false; qualification = v; maj();
         return;
       }
       if (ecoute) { if (!voix.terminerEcoute()) { ecoute = false; maj(); } return; }
-      avantAudio(); if (!actif()) return;
+      avantAudio(); if (!audioVisible()) return;
       ecoute = true; maj();
       let transcription = '';
       if (!voix.ecouter({
@@ -121,7 +128,7 @@
       })) { ecoute = false; qualification = false; maj(); }
     }
     async function installerPack() {
-      if (!ouvert || !actif() || verification || ecoute || lecture || chargement) return;
+      if (!audioVisible() || verification || ecoute || lecture || chargement) return;
       if (!racine.navigator.serviceWorker?.controller) {
         packStatut.textContent = 'Ferme puis rouvre ODICOLOR une fois pour préparer la lecture. Tu peux toujours écrire.';
         return;
@@ -130,20 +137,21 @@
       verification = true; packStatut.textContent = 'Chargement local en cours…'; maj();
       let valide = false;
       try { valide = await voix.installer?.(); } catch (_) {}
-      if (generation !== generationAudio || !ouvert || !actif()) return;
+      if (generation !== generationAudio || !audioVisible()) return;
       verification = false;
       packStatut.textContent = valide ? 'Lecture locale prête.' : 'Lecture locale indisponible. Les réponses restent lisibles.';
       maj();
     }
     function actionLecture() {
-      if (!ouvert || !actif() || !derniere || ecoute) return;
+      if (!ouvert || !audioVisible() || !derniere || ecoute) return;
       if (lecture) { voix.arreterLecture(); lecture = false; maj(); return; }
-      avantAudio(); if (!actif()) return;
+      avantAudio(); if (!audioVisible()) return;
       lecture = true;
       if (!voix.parler(derniere, () => { lecture = false; maj(); })) lecture = false;
       maj();
     }
     function interrompreAudio() {
+      if (verification) packStatut.textContent = '';
       ++generationAudio; voix.annulerVerification(); voix.arreter(); voix.arreterLecture();
       verification = ecoute = lecture = false; maj();
     }
@@ -154,7 +162,7 @@
       interrompreAudio(); voix.nettoyer?.(); packStatut.textContent = ''; maj();
     }
     maj();
-    return { zone, fermer, interrompreAudio, suspendre, purgerPrive };
+    return { zone, reglagesAudio, fermer, interrompreAudio, suspendre, purgerPrive };
   }
   racine.CharlieDialogueUI = { panneau };
 })(window);

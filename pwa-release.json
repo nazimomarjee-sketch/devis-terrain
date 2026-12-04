@@ -1,5 +1,5 @@
 {
-  "id": "3559c2ee9ac6587c641016a0658ada3d23899b948188ef2c900a0749d3564dcb",
+  "id": "ad7412bbe52b50f9ca1af9704a4cc912c4009cdb92791e7fa707a5baeb370cdd",
   "assets": [
     {
       "path": "accueil-v23.css",
@@ -99,11 +99,11 @@
     },
     {
       "path": "charlie-dialogue-ui-v51.js",
-      "sha256": "f3899163423d2ed3ae6129e87f3e5b99a4a8bd196fa23c2d95d90f1d8a91537a"
+      "sha256": "5c6ba425098575b814d08c8039b29cd4b31a817b33e9c49789ae42f36741c32d"
     },
     {
       "path": "charlie-dialogue-v51.js",
-      "sha256": "5dec99ba4461d4cce9c669c0857ce6e097ae4cb17e09d53d202747de639ba102"
+      "sha256": "5ebdc2b97d14df6a2843ae3795e648622c01d6621e188881551790bd000af88f"
     },
     {
       "path": "charlie-laurent-v50.js",
@@ -127,7 +127,7 @@
     },
     {
       "path": "charlie-tournee-v50.js",
-      "sha256": "f7709718155fee8bf780a3d6e025267b23903a2a482c8365381850560519418c"
+      "sha256": "c638e4c5ea199ee8961d8fdb7874c4f9d09b7ac7fc041dd9c675c4781548180a"
     },
     {
       "path": "charlie-voix-pack-v53.js",
@@ -211,7 +211,7 @@
     },
     {
       "path": "index.html",
-      "sha256": "d8c99b7a295553d27573d24d72334e51803c52ba91c65c63591e6800a6366920"
+      "sha256": "bfb7d690fcc83cf982efa327adef0048e3ee14fb1b3f36555d8791badee8166c"
     },
     {
       "path": "logo-96.png",
@@ -259,7 +259,7 @@
     },
     {
       "path": "pwa-client.js",
-      "sha256": "30fa6a7fa562b52e2f0171709ae48c5ba6cc8083e61eefa58ac145f208c78b7d"
+      "sha256": "4ad322d5efe8a2d590b23c6091ff338072841009e75e14fddba85a19f8764cf0"
     },
     {
       "path": "rappels-produits-v24.js",

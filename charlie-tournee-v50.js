@@ -540,13 +540,12 @@ if (typeof module === 'object' && module.exports) module.exports = CharlieMatin;
       ({ organiser: optim, absent, annule, recalculer: recalc, retard: recalc, suivant, termine: terminee, gps, dicter: () => bDicter.onclick() })[c.action]();
     };
     champ.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); cmd(); } });
-    const barre = h('div', { class: 'actions' }, champ, h('button', { class: 'btn sec', type: 'button', onclick: cmd }, 'Envoyer'));
+    const barre = h('div', { class: 'actions' }, champ, h('button', { class: 'btn sec', type: 'button', onclick: cmd }, 'Exécuter'));
     // --- proposition en attente (écarts avec Laurent et agents)
     const prop = etat && etat.proposition ? bloc_proposition(etat, redessiner, occupe) : null;
     // --- liste compacte + bilan
     const liste = rests.length ? h('div', { class: 'carte' }, h('small', { class: 'etiq' }, 'À VENIR'), rests.map((o, i) => h('div', { class: 'ligne charlie-lg' }, h('span', { class: 'g' }, h('strong', {}, o.debut + ' ' + o.nom), h('br'), h('small', {}, (o.laurent ? 'Planning local' : 'Ajout CHARLIE') + ' · ' + o.duree / 60 + ' min · ' + o.trajetKm + ' km')), h('a', { class: 'btn sec', href: '#/client/' + o.garageId }, 'Fiche')))) : null;
     const bilan = etat && etat.plan && etat.reel && etat.reel.length ? bloc_bilan(etat) : null;
-    const reglages_ = bloc_reglages(R, redessiner);
     const tot = etat && etat.plan && !hier ? h('p', { class: 'mut' }, etat.plan.totaux.visites + ' visites · ' + etat.plan.totaux.km + ' km · conduite ' + fmtMin(etat.plan.totaux.conduiteMin) + ' · clients ' + fmtMin(etat.plan.totaux.clientMin) + ' · ' + etat.plan.source) : null;
     const pastille = h('small', { class: 'mut', role: 'status' }, 'Les visites et les rapports restent sur ce téléphone.');
     const factures = typeof ODICOLOR_CA !== 'undefined' ? ODICOLOR_CA.calculerMois(await lireMeta('caFacture', null), auj.slice(0, 7)) : null;
@@ -575,7 +574,10 @@ if (typeof module === 'object' && module.exports) module.exports = CharlieMatin;
     // L'ancien bouton est resté utilisable pendant les lectures. Garder son arrêt jusqu'au remplacement, sans await.
     arreterDictee(); dicteeRapport = null;
     cablerDictee(zoneRapport, bDicter);
-    montrer('Ma tournée', encart, pastille, entete, blocBriefingMatin(), blocDialogue(), blocProprietaire(), prop, attente, grille, zoneRapport, barre, liste, tot, bilan, matin, soir, objectif, appris_, reglages_, h('a', { class: 'btn sec', href: '#/tournee' }, 'Tournée habituelle (inchangée)'));
+    const dialogue = blocDialogue();
+    dialogueUi?.interrompreAudio();
+    const reglages_ = bloc_reglages(R, dialogueUi?.reglagesAudio, barre, () => dialogueUi?.interrompreAudio());
+    montrer('Ma tournée', encart, pastille, entete, blocBriefingMatin(), dialogue, blocProprietaire(), prop, attente, grille, zoneRapport, liste, tot, bilan, matin, soir, objectif, appris_, reglages_, h('a', { class: 'btn sec', href: '#/tournee' }, 'Tournée habituelle (inchangée)'));
   }
   function bloc_proposition(etat, redessiner, occupe) {
     const p = etat.proposition;
@@ -609,9 +611,10 @@ if (typeof module === 'object' && module.exports) module.exports = CharlieMatin;
       c.lignes.map((l) => h('div', { class: 'charlie-lg' }, h('small', {}, (l.nom || '#' + l.garageId) + ' · ' + l.resultat + (l.ecartArriveeMin != null ? ' · écart ' + (l.ecartArriveeMin > 0 ? '+' : '') + l.ecartArriveeMin + ' min' : '') + (l.dureeReelleMin != null && l.resultat === 'vu' ? ' · ' + l.dureeReelleMin + ' min (prévu ' + l.dureePrevueMin + ')' : '') + (l.horsPlan ? ' · hors plan' : '')))),
       h('small', { class: 'mut' }, c.ordreRespecte ? 'Ordre respecté.' : 'Ordre différent du plan.'), c.nonFaits.length ? h('small', { class: 'mut', style: 'display:block' }, 'Non faits : ' + c.nonFaits.map((n) => n.nom).join(', ')) : null);
   }
-  function bloc_reglages(R, redessiner) {
+  function bloc_reglages(R, audio, commandes, arreterAudio) {
     const champ = (cle, lib, type = 'text') => { const i = h('input', { type, value: R[cle] == null ? '' : R[cle], 'aria-label': lib, style: 'width:100%' }); i.onchange = async () => { const v = type === 'number' ? (i.value.trim() === '' ? null : Number(i.value)) : i.value.trim(); await ecrireMeta('charlieReglages', { ...(await lireMeta('charlieReglages', {})), [cle]: v }); toast('Enregistré.'); }; return h('label', {}, lib, i); };
-    return h('details', { class: 'carte' }, h('summary', {}, 'Réglages CHARLIE'),
+    const fermerAudio = () => { if (!volet.open) arreterAudio(); };
+    const volet = h('details', { class: 'carte', ontoggle:fermerAudio }, h('summary', { onclick:()=>{ if (volet.open) arreterAudio(); } }, 'Réglages CHARLIE'), audio, h('details', {}, h('summary', {}, 'Commandes de tournée'), commandes),
       h('small', { class: 'mut' }, 'Horaires et pause = hypothèses de départ, à ajuster. Les temps de trajet sont estimés.'),
       champ('debut', 'Début de journée (HH:MM)'), champ('fin', 'Fin de journée (HH:MM)'), champ('pauseDebut', 'Pause : au plus tôt'), champ('pauseFin', 'Pause : au plus tard'), champ('pauseMin', 'Durée de pause (min)', 'number'),
       h('details', {}, h('summary', {}, 'Durées de visite et priorités'), h('small', { class: 'mut' }, 'Vide = hypothèse 30 min, puis durées apprises de tes visites réelles (dès 2 visites par garage).'),
@@ -622,6 +625,7 @@ if (typeof module === 'object' && module.exports) module.exports = CharlieMatin;
       h('p', { class: 'mut' }, 'Navigation : Waze.'),
       h('button', { class: 'btn sec', type: 'button', onclick: verifierAdresses }, 'Vérifier les adresses (confirmation demandée)'),
       h('button', { class: 'btn sec', type: 'button', onclick: exporterBureau }, 'Secours : exporter la tournée pour le Bureau (fichier)'));
+    return volet;
   }
 
   // Export vers le cockpit Bureau : fichier local choisi par l'utilisateur (même canal que « Lien avec le PC »), aucun envoi réseau.

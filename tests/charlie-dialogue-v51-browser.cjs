@@ -23,7 +23,7 @@ async function installer(page) {
   await page.getByRole('button',{name:'Parler à CHARLIE',exact:true}).click();
 }
 const ask=(page,texte)=>page.getByLabel('Ta question',{exact:true}).fill(texte)
-  .then(()=>page.getByRole('button',{name:'Envoyer la question',exact:true}).click());
+  .then(()=>page.getByRole('button',{name:'Envoyer',exact:true}).click());
 test('dialogue sur l’entrée protégée : contexte local, seule requête Airtable fixe, historique non persisté',async()=>{
   const context=await browser.newContext(options());
   try {
@@ -86,6 +86,16 @@ test('micro/lecture câblés uniquement via une capacité française expliciteme
       }});
     });
     const page=await context.newPage();await installer(page);
+    const discussion=page.locator('#charlie-dialogue-contenu');
+    const reglages=page.getByRole('region',{name:'Voix et historique de CHARLIE'});
+    assert.deepEqual(await discussion.getByRole('button').allTextContents(),['Envoyer']);
+    const attente = discussion.locator('[role=status]');
+    assert.equal(await attente.count(),1);
+    assert.equal(await attente.isVisible(),false);
+    assert.equal(await attente.textContent(),'CHARLIE consulte…');
+    assert.equal(await page.getByRole('button',{name:'Vérifier le micro local',exact:true}).count(),0);
+    await page.getByText('Réglages CHARLIE',{exact:true}).click();
+    assert.equal(await reglages.getByRole('button',{name:'Vérifier le micro local',exact:true}).count(),1);
     await page.getByRole('button',{name:'Vérifier le micro local',exact:true}).click();
     await page.getByText('Micro local français indisponible', {exact:false}).waitFor();
     assert.ok(await page.getByRole('button',{name:'Vérifier le micro local',exact:true}).isDisabled());
@@ -142,6 +152,7 @@ test('aucune capture différée après masquage, micros et lecture exclusifs, re
     await page.evaluate(()=>audioCourse.masquer(false));
     assert.deepEqual(await etat(),[0,0,0,0,0]);
 
+    await page.getByText('Réglages CHARLIE',{exact:true}).click();
     await page.getByRole('button',{name:'Vérifier le micro local',exact:true}).click();
     await enAttente(1);
     await page.evaluate(()=>audioCourse.masquer(true));
@@ -166,13 +177,20 @@ test('aucune capture différée après masquage, micros et lecture exclusifs, re
     await page.waitForFunction(()=>audioCourse.departs===2);
     assert.deepEqual(await etat(),[2,1,1,0,0]);
 
+    await page.getByText('Réglages CHARLIE',{exact:true}).click();
+    assert.deepEqual(await etat(),[2,0,1,0,0]);
+    assert.equal(await page.getByRole('button',{name:'Parler',exact:true}).count(),0);
+    await page.getByText('Réglages CHARLIE',{exact:true}).click();
+    await page.getByRole('button',{name:'Parler',exact:true}).click();
+    await page.waitForFunction(()=>audioCourse.departs===3);
+
     // Rejoue les événements BFCache sans nouvelle navigation : même nœud, mêmes handlers, aucun micro réactivé.
     await page.evaluate(()=>{
       window.panneauBF=document.querySelector('.charlie-dialogue');
       dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}));
       dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}));
     });
-    assert.deepEqual(await etat(),[2,0,1,0,0]);
+    assert.deepEqual(await etat(),[3,0,1,0,0]);
     assert.ok(await page.evaluate(()=>window.panneauBF===document.querySelector('.charlie-dialogue')));
     await page.getByRole('button',{name:'Parler à CHARLIE',exact:true}).click();
     await ask(page,'Quel est mon prochain garage dans la tournée du téléphone ?');

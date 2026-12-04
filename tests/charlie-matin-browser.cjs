@@ -33,7 +33,7 @@ test('Samsung émulé : planning privé, consentement GPS, estimation, Waze, con
     await page.getByRole('button',{name:'Parler à CHARLIE',exact:true}).click();
     const demander = async q => {
       await page.getByLabel('Ta question',{exact:true}).fill(q);
-      await page.getByRole('button',{name:'Envoyer la question',exact:true}).click();
+      await page.getByRole('button',{name:'Envoyer',exact:true}).click();
     };
     await demander('Quel est mon prochain garage ?');
     await page.getByRole('button',{name:'Ouvrir ma tournée avec Laurent',exact:true}).click();

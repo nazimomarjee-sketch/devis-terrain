@@ -85,9 +85,16 @@
   }
   const portefeuilleAPI = typeof module==='object'&&module.exports ?
     require('./charlie-portefeuille-v51.js') : racine.CharliePortefeuille;
+  const sourceLaurent='Feuille de Laurent · Airtable';
+  const jours=['lundi','mardi','mercredi','jeudi','vendredi','samedi','dimanche'];
   function creer({ lireLocal, briefing = () => Promise.resolve(null), portefeuille = () => Promise.resolve(null), matin = () => Promise.resolve(null), laurent = () => Promise.resolve(null) }) {
     let garageCourant = null, jourCourant = null, intention = null, dateLaurentAttendue = false;
+    let planLaurent=null, generation=0;
     async function demander(question, signal) {
+      const tour=++generation, precedent=planLaurent;
+      planLaurent=null;
+      const actif=()=>tour===generation&&!signal?.aborted;
+      if(!actif()){dateLaurentAttendue=false;return null;}
       const q = clean(question, 500), n = norm(q).replace(/^(?:dis )?charlie(?: |$)/, '');
       const dateRecue = dateLaurentAttendue && /^(?:charlie *[, ] *)?(?:(?:et +)?le +|et +)?(?:\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}(?:\/\d{4})?) *[?.!]*$/i.test(q);
       dateLaurentAttendue = false;
@@ -96,21 +103,66 @@
         dateLaurentAttendue = true;
         return {...reponse('Indique la date de la tournée de Laurent, par exemple « 10/12/2026 ».'),matin:true};
       }
+      function feuilleVerifiee(r,date) {
+        const f=r?.etat==='ok'&&r.feuille?.date===date?r.feuille:null;
+        if(!f||!Array.isArray(f.garages)||f.garages.length>100||
+          f.garages.some(nom=>!nom||clean(nom,160)!==nom))return null;
+        return {date,zone:clean(f.zone,32),garages:f.garages.slice()};
+      }
+      const avecDate=(texte,date,source='')=>({...reponse(texte,source),matin:true,dateLaurent:date});
       async function lireLaurent(date) {
         const r = await laurent(date, signal);
-        if (signal?.aborted) return null;
+        if (!actif()) return null;
         let texte = 'Je n’ai pas pu vérifier le planning de Laurent pour le ' + court(date) + '.';
         if (r?.etat === 'absente') texte = 'Aucune tournée de Laurent n’est renseignée pour le ' + court(date) + '.';
         if (r?.etat === 'conflit') texte = 'Plusieurs plannings de Laurent se contredisent pour le ' + court(date) + '. Je ne peux pas confirmer les passages.';
-        const f = r?.etat === 'ok' && r.feuille?.date === date ? r.feuille : null;
+        const f=feuilleVerifiee(r,date);
         if (f) {
-          const g = elts(f.garages);
+          const g=f.garages;
+          planLaurent={...f,index:g.length?0:-1};
+          garageCourant=jourCourant=intention=null;
           texte = 'Tournée de Laurent du ' + court(date) + (f.zone ? ', secteur ' + f.zone : '') +
             ' : ' + g.length + ' passage' + (g.length === 1 ? ' prévu' : 's prévus') + ', pas des visites confirmées.' +
             (g.length ? ' Premier garage dans l’ordre du planning : ' + g[0] + '.' : '');
         }
-        return {...reponse(texte, f ? 'Feuille de Laurent · Airtable' : ''),matin:true,dateLaurent:date};
+        return avecDate(texte,date,f?sourceLaurent:'');
       }
+      const suite=/^(?:et )?apres$/.test(n)?'ordre':
+        /^(?:et )?(?:dans )?quel secteur$/.test(n)?'secteur':
+        /^(?:et )?combien (?:de |d )?(?:passages?|arrets?)(?: prevus?)?$/.test(n)?'nombre':null;
+      if(suite){
+        if(!precedent)return reponse('Précise la tournée et sa date pour que je puisse vérifier.');
+        // Même GET daté et même contrôle propriétaire qu’une première réponse.
+        // On ne révèle rien de l’instantané local si l’accès a expiré ou si la feuille a changé.
+        const r=await laurent(precedent.date,signal);
+        if(!actif())return null;
+        const f=feuilleVerifiee(r,precedent.date);
+        if(!f)return avecDate('Je ne peux plus vérifier la tournée de Laurent du '+court(precedent.date)+'.',precedent.date);
+        if(f.zone!==precedent.zone||f.garages.length!==precedent.garages.length||f.garages.some((nom,i)=>nom!==precedent.garages[i]))
+          return avecDate('Le planning du '+court(precedent.date)+' a changé. Redemande-moi la tournée à cette date avant de continuer.',precedent.date);
+        const date=court(precedent.date), g=f.garages;
+        planLaurent={...f,index:precedent.index};
+        let texte;
+        if(suite==='secteur')texte=f.zone?'Secteur prévu le '+date+' : '+f.zone+'.':
+          'Le secteur n’est pas renseigné sur la feuille de Laurent du '+date+'.';
+        else if(suite==='nombre')texte=g.length?'Le '+date+' : '+g.length+(g.length===1?' passage prévu':' passages prévus')+'. Ce ne sont pas des visites confirmées.':
+          'Aucun passage prévu sur la feuille de Laurent du '+date+'.';
+        else if(precedent.index+1>=g.length)texte='Pas d’autre passage prévu dans le planning du '+date+'.';
+        else {
+          const i=++planLaurent.index;
+          texte='Passage n° '+(i+1)+' prévu le '+date+' : '+g[i]+'. C’est l’ordre du planning, pas un suivi des visites.';
+        }
+        return avecDate(texte,precedent.date,sourceLaurent);
+      }
+      const autreJour=n.match(/^et (lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)$/);
+      if(autreJour&&precedent){
+        const j=new Date(precedent.date+'T12:00:00Z'), courant=(j.getUTCDay()+6)%7, demande=jours.indexOf(autreJour[1]);
+        if(courant===demande)return demanderDate();
+        j.setUTCDate(j.getUTCDate()+demande-courant);
+        const date=j.toISOString().slice(0,10);
+        return iso(date)?lireLaurent(date):demanderDate();
+      }
+      if(precedent&&/^et (?:(?:avant |apres )?(?:hier|demain)|aujourd hui)$/.test(n))return demanderDate();
       if (dateRecue) {
         const d = lireJour(q, n, '');
         if (!d.date) return demanderDate();
@@ -132,7 +184,7 @@
       if (contexteTournee && /\blaurent\b/.test(n)) {
         const d = lireJour(q, n, '');
         if (d.date) return lireLaurent(d.date);
-        if (d.imprécise || d.invalide || /\d[/-]\d/.test(q)) return demanderDate();
+        return demanderDate();
       }
       if (!autreDomaine && (finit || commence || estMatin || prochain)) {
         // Les dates passées/futures se choisissent dans la vue, jamais à partir du briefing d’aujourd’hui.
