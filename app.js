@@ -364,7 +364,7 @@ async function marquerDemo() { try { document.body.toggleAttribute('data-demo', 
 async function route() {
   marquerDemo();
   const p = (location.hash || '#/').slice(2).split('?')[0].split('/');
-  { const q = p[0] || 'accueil', tab = q === 'accueil' ? 'accueil' : q === 'tournee' ? 'tournee' : (q === 'clients' || q === 'client') ? 'clients' : (q === 'devis' || q === 'nouveau') ? 'devis' : (q === 'catalogue' || q === 'article' || q === 'catalogues-pdf') ? 'catalogue' : 'plus'; document.querySelectorAll('.onglets a').forEach(x => x.classList.toggle('on', x.dataset.p === tab)); }
+  { const q = p[0] || 'accueil', tab = q === 'accueil' ? 'accueil' : (q === 'tournee' || q === 'charlie') ? 'tournee' : (q === 'clients' || q === 'client') ? 'clients' : (q === 'devis' || q === 'nouveau') ? 'devis' : (q === 'catalogue' || q === 'article' || q === 'catalogues-pdf') ? 'catalogue' : 'plus'; document.querySelectorAll('.onglets a').forEach(x => x.classList.toggle('on', x.dataset.p === tab)); }
   try {
     if (p[0] === '' || p[0] === undefined) await pageAccueil();
     else if (p[0] === 'nouveau') await pageChoixClient();
@@ -372,6 +372,10 @@ async function route() {
     else if (p[0] === 'devis') await pageDevisListe(p[1]);
     else if (p[0] === 'feuille') await pageFeuille();
     else if (p[0] === 'tournee') await pageTournee();
+    else if (p[0] === 'charlie') {
+      try { await window.ODICOLOR_CHARLIE.ouvrir(); }
+      catch (_) { montrer('Ma tournée', h('div', { class: 'carte erreur', role: 'alert' }, 'CHARLIE est indisponible.'), h('a', { class: 'btn gros', href: '#/tournee' }, 'Ouvrir la tournée habituelle')); }
+    }
     else if (p[0] === 'clients') await pageClients();
     else if (p[0] === 'client' && /^\d+$/.test(p[1] || '')) await pageClient(Number(p[1]));
     else if (p[0] === 'article' && p[1]) await pageArticle(p.slice(1).join('/'));
@@ -1379,7 +1383,11 @@ const km = (a, b) => {
   const x = Math.sin(dLa / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLo / 2) ** 2;
   return 2 * R * Math.asin(Math.sqrt(x));
 };
-const posClient = c => (c.ent && c.ent.lat != null && c.ent.lng != null) ? { lat: c.ent.lat, lng: c.ent.lng } : null;
+const posClient = c => {
+  const e = c?.ent;
+  return e && Number.isFinite(e.lat) && Number.isFinite(e.lng) && Math.abs(e.lat) <= 90 && Math.abs(e.lng) <= 180 && (e.lat !== 0 || e.lng !== 0)
+    ? { lat: e.lat, lng: e.lng } : null;
+};
 // Plus proche voisin depuis l'origine : simple, pas optimal, mais lisible. Sans position : à la fin.
 function ordonner(liste, origine) {
   const avec = liste.filter(posClient), sans = liste.filter(c => !posClient(c)), out = [];
@@ -1392,12 +1400,28 @@ function ordonner(liste, origine) {
   }
   return out.concat(sans);
 }
-function urlItineraire(liste) {
-  const pts = liste.map(posClient).filter(Boolean).slice(0, 10);
-  if (!pts.length) return null;
-  const f = p => p.lat.toFixed(6) + ',' + p.lng.toFixed(6);
-  const dest = pts[pts.length - 1], via = pts.slice(0, -1);
-  return 'https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=' + f(dest) + (via.length ? '&waypoints=' + via.map(f).join('%7C') : '');
+// Une destination à la fois. Ne jamais utiliser un centre de commune, un nom de garage seul ou une adresse supposée.
+function cibleWaze(c) {
+  const complete = v => {
+    const a = typeof v === 'string' ? v.trim().replace(/\s+/g, ' ') : '';
+    return a.length <= 160 && /^\d{1,5}\s*(?:bis|ter|[a-z])?\s+.+?\s\d{5}\s+\p{L}/iu.test(a) ? a : '';
+  };
+  const terrain = c?.adresseVerifiee === true ? complete(c.adresse) : '';
+  const position = posClient(c);
+  const officielle = complete(c?.ent?.adresse);
+  const adresse = terrain || officielle;
+  const base = 'https://waze.com/ul?';
+  if (!terrain && position) return { adresse, url: base + 'll=' + position.lat.toFixed(6) + ',' + position.lng.toFixed(6) + '&navigate=yes' };
+  return adresse ? { adresse, url: base + 'q=' + encodeURIComponent(adresse) } : null;
+}
+function prochainArretWaze(ids, resultats, comptes) {
+  const id = ids.find(i => !resultats[i]);
+  if (id === undefined) return null;
+  const client = comptes.get(id);
+  return { client, cible: cibleWaze(client) };
+}
+function boutonWaze(cible, libelle, nom) {
+  return cible ? h('a', { class: 'btn sec', href: cible.url, target: '_blank', rel: 'noopener noreferrer', 'aria-label': nom ? libelle + ' : ' + nom : libelle }, libelle) : null;
 }
 // ----- tournée suivie : plan du jour, résultat par garage, reports -----
 const lireTournees = async () => { const v = await get('meta', 'tournees'); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; };
@@ -1426,10 +1450,12 @@ async function pageTournee() {
     // Une ligne compacte par garage : nom, commune, heure si rendez-vous, bouton Visite ; le détail s'ouvre au toucher du nom.
     const ligne = id => {
       const c = parId.get(id); if (!c) return null;
-      const etat = r[id], heure = plan.rdv && plan.rdv[id], dateR = h('input', { type: 'date', value: prochainOuvre(), 'aria-label': 'Reporter ' + c.nom + ' au' });
+      const etat = r[id], heure = plan.rdv && plan.rdv[id], cible = cibleWaze(c), dateR = h('input', { type: 'date', value: prochainOuvre(), 'aria-label': 'Reporter ' + c.nom + ' au' });
       const agir = async (res) => { await marquerVisite(c, res, res === 'reporte' ? dateR.value : ''); r[id] = res; await sauver(); toast(res === 'vu' ? 'Visite notée : ' + c.nom : res === 'absent' ? 'Noté absent : rappel dans 2 jours.' : 'Reporté au ' + dateFr(c.reporteAu) + '.'); pageTournee(); };
       const detail = h('div', { class: 't-detail', hidden: true },
         c.etape ? h('p', { class: 'mut' }, 'Étape prévue : ' + c.etape) : null, c.rappel ? h('p', { class: 'mut' }, 'Rappel prévu le ' + dateFr(c.rappel + 'T12:00:00')) : null,
+        cible?.adresse ? h('p', { class: 'mut' }, cible.adresse) : null,
+        cible ? h('div', { class: 'actions' }, boutonWaze(cible, 'Ouvrir dans Waze', c.nom)) : h('p', { class: 'mut' }, 'Waze indisponible : adresse du garage à vérifier.'),
         etat ? h('div', { class: 'actions' }, h('a', { class: 'btn sec', href: '#/client/' + c.id }, 'Fiche'), h('button', { class: 'btn sec', type: 'button', onclick: async () => { delete r[id]; await sauver(); pageTournee(); } }, 'Corriger : remettre dans la tournée'))
           : [h('div', { class: 'trio' }, h('button', { class: 'btn vert', type: 'button', onclick: () => agir('vu') }, 'Vu'), h('button', { class: 'btn ambre', type: 'button', onclick: () => agir('absent') }, 'Absent'), h('button', { class: 'btn gris', type: 'button', onclick: () => agir('reporte') }, 'Reporter')),
             h('label', { class: 'rang' }, h('span', { class: 'mut' }, 'Reporter au'), dateR), h('div', { class: 'actions' }, h('a', { class: 'btn sec', href: '#/client/' + c.id }, 'Fiche'))]);
@@ -1438,7 +1464,7 @@ async function pageTournee() {
       return h('div', { class: 't-ligne' + (etat ? ' t-fait' : '') }, h('div', { class: 't-rang' }, nom, etat ? h('span', { class: 'tag ' + tags[etat][1] }, tags[etat][0]) : h('a', { class: 'btn t-visite', href: '#/visite/' + c.id + '?t=1', 'aria-label': 'Visite chez ' + c.nom }, 'Visite')), detail);
     };
     const aFaire = plan.ids.filter(id => !r[id]).map(ligne).filter(Boolean), faits = plan.ids.filter(id => r[id]).map(ligne).filter(Boolean);
-    const restants = plan.ids.filter(i => !r[i]).map(i => parId.get(i)).filter(Boolean), u = urlItineraire(restants);
+    const prochain = plan.termine ? null : prochainArretWaze(plan.ids, r, parId);
     const pc = Math.round((st.prevus - st.restants) / st.prevus * 100);
     montrer('Tournée',
       h('div', { class: 'carte t-resume' }, h('div', { class: 'elan-tete' }, h('strong', {}, 'Tournée du ' + dateFr(auj) + ' · ' + (st.prevus - st.restants) + '/' + st.prevus + ' traités'), h('span', { class: 'tag ' + (plan.termine ? 'ok' : 'warn') }, plan.termine ? 'Terminée' : 'En cours')),
@@ -1446,7 +1472,8 @@ async function pageTournee() {
         h('small', { class: 'mut' }, 'Vus ' + st.vus + ' · Absents ' + st.absents + ' · Reportés ' + st.reportes + ' · Restants ' + st.restants)),
       h('div', { class: 't-liste' }, aFaire.length ? aFaire : h('p', { class: 'vide' }, 'Tous les garages sont traités. Bravo !')),
       faits.length ? h('details', { class: 't-faits' }, h('summary', {}, 'Déjà traités (' + faits.length + ')'), faits) : null,
-      h('div', { class: 'actions t-actions' }, u && restants.length ? h('a', { class: 'btn', href: u, target: '_blank', rel: 'noopener' }, '🗺 Itinéraire (' + Math.min(10, restants.filter(posClient).length) + ' arrêts)') : null,
+      h('div', { class: 'actions t-actions' }, prochain ? (boutonWaze(prochain.cible, 'Waze : prochain arrêt', prochain.client?.nom)
+        || h('p', { class: 'mut' }, prochain.client ? 'Prochain arrêt : ' + prochain.client.nom + ' · adresse à vérifier.' : 'Prochain arrêt : fiche garage introuvable.')) : null,
         plan.termine ? null : h('button', { class: 'btn noir', type: 'button', onclick: async () => {
           const nd = prochainOuvre();
           for (const id of plan.ids) if (!r[id]) { const c = parId.get(id); if (c) { await marquerVisite(c, 'reporte', nd); r[id] = 'auto'; } }
@@ -1478,7 +1505,7 @@ async function pageTournee() {
     itin.replaceChildren(...[sel.length ? h('button', { class: 'btn gros', onclick: async () => {
       T[auj] = { ids: ordre.filter(c => coches.has(c.id)).map(c => c.id), res: {}, debut: new Date().toISOString(), termine: false }; await ecrireTournees(T); toast('Tournée démarrée : ' + T[auj].ids.length + ' garages.'); pageTournee();
     } }, '▶ Démarrer ma tournée (' + sel.length + ')') : h('p', { class: 'mut' }, 'Coche au moins un garage.'),
-      sel.length > 10 ? h('p', { class: 'mut' }, 'Google Maps accepte 10 arrêts maximum : l’itinéraire prendra les 10 premiers.') : null].filter(Boolean));
+      sel.length ? h('p', { class: 'mut' }, 'Waze ouvre un garage à la fois, dans l’ordre de ta tournée.') : null].filter(Boolean));
   };
   const bPos = h('button', { class: 'btn sec', onclick: () => {
     if (!navigator.geolocation) { toast('Position indisponible sur ce navigateur.', true); return; }
@@ -1552,8 +1579,13 @@ async function pageClient(id) {
     verdict.replaceChildren(h('div', { class: 'carte ' + (a.n === 'ko' ? 'erreur' : a.n === 'ok' ? 'reussi' : 'alerte'), role: 'status' },
       h('strong', {}, a.titre), h('br'), a.raisons.map(x => h('div', {}, x)), h('small', { class: 'mut' }, 'Avis par règles simples, pas de l’IA. À toi de décider.')));
   };
+  const navigationWaze = h('div');
   const dessinerFiche = () => {
-    const e = c.ent;
+    const e = c.ent, cible = cibleWaze(c);
+    navigationWaze.replaceChildren(...[
+      cible?.adresse ? h('p', { class: 'mut' }, cible.adresse) : null,
+      cible ? boutonWaze(cible, 'Ouvrir dans Waze', c.nom) : h('p', { class: 'mut' }, 'Waze indisponible : adresse du garage à vérifier.')
+    ].filter(Boolean));
     fiche.replaceChildren(...[e ? h('div', { class: 'carte' },
       h('strong', {}, e.nom), h('br'), h('small', {}, 'SIREN ' + e.siren + ' · ' + e.adresse), h('br'),
       h('small', {}, 'Créé : ' + (e.creation ? dateFr(e.creation) : '—') + ' · NAF ' + (e.naf || '—') + ' · ' + (e.etat === 'A' ? 'Actif' : 'CESSÉ')), h('br'),
@@ -1651,6 +1683,7 @@ async function pageClient(id) {
   const groupeDevis=panneau('Historique des devis',devisBox);
   montrer(c.nom,
     h('p',{class:'mut v36-contact'},c.tel||'Téléphone non renseigné'),
+    navigationWaze,
     c.compte&&c.compte.statut==='bloque'?
       h('div',{class:'bandeau-ko'},'COMPTE BLOQUÉ · vérifier avant toute commande'):null,
     h('div',{class:'trio v36-rapide'},

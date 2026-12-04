@@ -1,5 +1,5 @@
 {
-  "id": "8e67a422d555019c3d06f47e5a9254cee21be49238f0575d4965992a5e05e456",
+  "id": "2de88b2a55008eb334f5e9b7d3498b9b45bb22d922cedb335f3f96556f3cb1f1",
   "assets": [
     {
       "path": "accueil-v23.css",
@@ -19,7 +19,7 @@
     },
     {
       "path": "app.js",
-      "sha256": "b8b0a3b71bdb9fbd6175cbd3f88c0090e31c6824482c6dd3b6678eac80f13e5f"
+      "sha256": "d38eb82c299158b3cdc847ce8a69f460c6f98f24383316e0d6b81b5c8e5c7ca9"
     },
     {
       "path": "apparence-v26.css",
@@ -84,6 +84,34 @@
     {
       "path": "catalogues-pdf-v32.js",
       "sha256": "2cf69840493d4eb11046ace9ee1eedb8dbd1b3266f17a5acc6bea17c64fc74e3"
+    },
+    {
+      "path": "charlie-commercial-v50.js",
+      "sha256": "82b97df6859e8f1b20000c0a27ab2c7a88b0ce9ed0929bc1bfc7d226ad07151c"
+    },
+    {
+      "path": "charlie-communes-92-v50.js",
+      "sha256": "1be7bde2ac7232a583ca0c11f62f42eb1abbc3bcee600b27af8c529c8a2adbdb"
+    },
+    {
+      "path": "charlie-contexte-v50.js",
+      "sha256": "d74d2eb294f8cc4263e5d6933e4a52545767ba5628f458859d849c77295d2758"
+    },
+    {
+      "path": "charlie-laurent-v50.js",
+      "sha256": "e12f67bcc6d8d12e0991026ea86b3a9aced6b174599e23c0c9644ff4b1bd840c"
+    },
+    {
+      "path": "charlie-optimiseur-v50.js",
+      "sha256": "69afb21f9703892d7cda85758208e873f13d48229bdf7aa3aaf01f6a380a1bce"
+    },
+    {
+      "path": "charlie-tournee-v50.css",
+      "sha256": "7a477d18b5b43b93dfb2dd429723e74cabf13eb6cd7b35bcfe45dd8db1207c37"
+    },
+    {
+      "path": "charlie-tournee-v50.js",
+      "sha256": "1c40d02355f289fecf4a75fa767f2dd07a9d06e3386083e8cf69901935ff6c83"
     },
     {
       "path": "cockpit-v48.js",
@@ -159,7 +187,7 @@
     },
     {
       "path": "index.html",
-      "sha256": "b28861029434e6871bfacb2969c3d678b25917b8333627826008d65d5ee6f125"
+      "sha256": "ffd574e242b887297bd29dd5021592354e6ac35dd60fd9219f4b7eac6a51e65d"
     },
     {
       "path": "logo-96.png",
@@ -203,7 +231,7 @@
     },
     {
       "path": "pwa-client.js",
-      "sha256": "3447c26315f9dcc2e5b59cb604a80d6e1c412fda5b84f3c990b34bd4d7a1f70b"
+      "sha256": "238deb4c7c2936df79fdf769571603b188fbc421dfac3c2d2a66c02e39a33dc3"
     },
     {
       "path": "rappels-produits-v24.js",

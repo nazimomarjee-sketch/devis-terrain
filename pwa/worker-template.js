@@ -49,6 +49,8 @@ async function immutable(request,event){
 self.addEventListener('fetch',event=>{
   const request=event.request,u=new URL(request.url);
   if(request.method!=='GET'||u.origin!==self.location.origin||!['http:','https:'].includes(u.protocol))return;
+  // L'API protégée ne passe jamais par le shell ou le cache du service worker.
+  if(u.pathname.startsWith(new URL('api/',self.registration.scope).pathname))return;
   // Le Bureau est servi en ligne séparément du shell téléphone.
   if(!u.searchParams.has('odicolor') && (u.pathname===new URL('bureau',self.registration.scope).pathname || u.pathname.startsWith(new URL('bureau/',self.registration.scope).pathname)))return;
   if(request.mode==='navigate'){

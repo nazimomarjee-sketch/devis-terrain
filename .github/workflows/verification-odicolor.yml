@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main, fix/lot1-f01-f03-recuperation, ccr-b491dc52-ckgq60]
+    branches: [main, fix/lot1-f01-f03-recuperation, ccr-b491dc52-ckgq60, 'release/odicolor-*']
 
 concurrency:
   group: odicolor-${{ github.event.pull_request.head.ref || github.ref_name }}
@@ -69,6 +69,8 @@ jobs:
           node tests/agenda-browser.cjs
           node tests/demo-browser.cjs
           node tests/serveur-demo-browser.cjs
+          node tests/charlie-v50-browser.cjs
+          node tests/waze-navigation-browser.cjs
       - name: Tester le Bureau et l'application locale (navigateur, données fictives)
         run: |
           for f in tests/*navigateur.cjs; do echo "== $f"; node "$f" || exit 1; done
