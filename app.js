@@ -373,8 +373,12 @@ async function route() {
     else if (p[0] === 'devis') await pageDevisListe(p[1]);
     else if (p[0] === 'feuille') await pageFeuille();
     else if (p[0] === 'tournee') await pageTournee();
+    else if (p[0] === 'tournee-carte') {
+      try { await window.ODICOLOR_TOURNEE_CARTE.ouvrir(); }
+      catch (_) { montrer('Carte de la tournée', h('div', { class: 'carte erreur', role: 'alert' }, 'La carte est indisponible.'), h('a', { class: 'btn gros', href: '#/charlie' }, 'Ouvrir Ma tournée CHARLIE')); }
+    }
     else if (p[0] === 'charlie') {
-      try { await window.ODICOLOR_CHARLIE.ouvrir(); }
+      try { await window.ODICOLOR_CHARLIE.ouvrir(); if (window.ODICOLOR_TOURNEE_CARTE && !app.querySelector('.tc-entree')) app.prepend(h('a', { class: 'btn gros tc-entree', href: '#/tournee-carte' }, '🗺️ Carte et ordre de la tournée')); }
       catch (_) { montrer('Ma tournée', h('div', { class: 'carte erreur', role: 'alert' }, 'CHARLIE est indisponible.'), h('a', { class: 'btn gros', href: '#/tournee' }, 'Ouvrir la tournée habituelle')); }
     }
     else if (p[0] === 'clients') await pageClients();

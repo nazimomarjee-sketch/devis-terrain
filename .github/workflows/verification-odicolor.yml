@@ -117,3 +117,6 @@ jobs:
           node scripts/preparer-assets-commandes.cjs
           node tests/commandes-app-browser.cjs
           node tests/commandes-lien-partage-browser.cjs
+      - name: Tester la carte et l'ordre de la tournée (Samsung émulé)
+        if: ${{ !cancelled() }}
+        run: node --test tests/tournee-carte-browser.cjs

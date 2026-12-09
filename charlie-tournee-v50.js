@@ -646,5 +646,11 @@ if (typeof module === 'object' && module.exports) module.exports = CharlieMatin;
       else app.prepend(lien);
     }
   };
-  window.ODICOLOR_CHARLIE = { ouvrir: pageCharlie };
+  /* Données de la tournée du jour pour la carte (lecture seule : rien n'est modifié dans l'état CHARLIE). */
+  async function donneesCarte() {
+    const e = await chargerEtat(); if (!e || !e.plan || !Array.isArray(e.plan.ordre) || e.jour !== jourLocal(new Date())) return null;
+    return { jour: e.jour, depart: e.depart || null, ordre: e.plan.ordre.map((o) => String(o.garageId)), candidats: Array.isArray(e.candidats) ? e.candidats : [],
+      faits: (e.faits || []).map(String), retires: (e.retires || []).map(String), pauses: e.pauses || null, plage: e.plage || null };
+  }
+  window.ODICOLOR_CHARLIE = { ouvrir: pageCharlie, donnees: donneesCarte };
 })();

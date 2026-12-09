@@ -1,5 +1,5 @@
 {
-  "id": "fb00f3761385cb14893cca0428f99e8d7b5da4f4b70a085e0d7a514b33569e6a",
+  "id": "a941d0bc04e3c8db735c5dcebef5041c9d56b585a20c098c2a4a240775cb07e4",
   "assets": [
     {
       "path": "accueil-v23.css",
@@ -19,7 +19,7 @@
     },
     {
       "path": "app.js",
-      "sha256": "a1ec0540ffccfb1046bc7ad17c4ed62a46f9ecd1b0e83aa5573632d080dc491f"
+      "sha256": "132289172631afd2728e9f91164c94f0a548e71d45b2848ec3311831057656ad"
     },
     {
       "path": "apparence-v26.css",
@@ -127,7 +127,7 @@
     },
     {
       "path": "charlie-tournee-v50.js",
-      "sha256": "c638e4c5ea199ee8961d8fdb7874c4f9d09b7ac7fc041dd9c675c4781548180a"
+      "sha256": "6b0a258cce52ab9c120fea38281f862d283ed1f77ccd4c9c4aa2e2b166ddeb22"
     },
     {
       "path": "charlie-voix-pack-v53.js",
@@ -215,7 +215,7 @@
     },
     {
       "path": "index.html",
-      "sha256": "8b8d803fee0cc707e29b7e8d12093abfc8c746986d5310e2cb7c60433b263c63"
+      "sha256": "9471763b70e71169006ffaaadb53206796f5cd11f672042e1adf7748aaef8cbe"
     },
     {
       "path": "logo-96.png",
@@ -263,7 +263,7 @@
     },
     {
       "path": "pwa-client.js",
-      "sha256": "9d318176813a55239713d26df06bf347f6cccfcd21a4d61878316e9a041aabcc"
+      "sha256": "b77d185e69fa47abcf14645a4df9efdd710a38eca407ed7228e9141cae05ccb7"
     },
     {
       "path": "rappels-produits-v24.js",
@@ -312,6 +312,18 @@
     {
       "path": "techniques-commerciales-v46.js",
       "sha256": "7bddf278ad8e3dd1c9e41b5de4edff678b455acab68d3204ee412d17cc3a4915"
+    },
+    {
+      "path": "tournee-carte-v51.css",
+      "sha256": "551adf566ec3983ffcffbd37f9e8f51ad554954fe997050f477cded689df6398"
+    },
+    {
+      "path": "tournee-carte-v51.js",
+      "sha256": "f9b54a8b23f9cda58ce58aff142b5bfb0c60747a55c6132d5c12b10368171f53"
+    },
+    {
+      "path": "tournee-planif.js",
+      "sha256": "92396e81464e523f7805211f146e0b5029cd932e522ae84c8c6fb3ebe7c41478"
     },
     {
       "path": "tournee-v48.js",
