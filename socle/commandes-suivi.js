@@ -26,6 +26,17 @@
       this.horloge = horloge; this.sessions = new Map(); this.commandes = new Map(); this.recus = new Map();
       this.audit = []; this.pieces = new Map(); this.piecesUtilisees = new Map();
     }
+    // Persistance : l'état complet se sérialise tel quel (les sessions n'en font PAS partie : elles viennent de la configuration).
+    exporter() {
+      return { v: 1, commandes: [...this.commandes.values()].map(copie), recus: [...this.recus.entries()].map(([k, x]) => [k, copie(x)]),
+        audit: this.audit.map(copie), pieces: [...this.pieces.values()].map(copie), piecesUtilisees: [...this.piecesUtilisees.entries()] };
+    }
+    importer(etat) {
+      if (!etat || etat.v !== 1 || !Array.isArray(etat.commandes)) throw new Error('État illisible.');
+      this.commandes = new Map(etat.commandes.map(c => [c.id, copie(c)])); this.recus = new Map(etat.recus.map(([k, x]) => [k, copie(x)]));
+      this.audit = etat.audit.map(e => Object.freeze(copie(e))); this.pieces = new Map(etat.pieces.map(x => [x.reference, Object.freeze(copie(x))]));
+      this.piecesUtilisees = new Map(etat.piecesUtilisees);
+    }
     _tracer(e) { this.audit.push(Object.freeze(Object.assign({ n: this.audit.length + 1, le: this.horloge() }, e))); }
 
     // Session fictive : le jeton n'est connu que de son appareil ; rôle et périmètre viennent d'ici.
