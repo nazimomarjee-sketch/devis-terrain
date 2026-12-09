@@ -35,9 +35,16 @@
     const km = distanceKm(a, b) * f;
     return { km, s: Math.round(km / v * H) };
   }
-  const trajetDe = (opt) => (typeof opt.trajet === 'function'
-    ? (a, b) => { const t = opt.trajet(a, b); if (!t || !Number.isFinite(t.km) || !Number.isFinite(t.s) || t.km < 0 || t.s < 0) throw new Error('Trajet invalide fourni par le routeur'); return t; }
-    : (a, b) => trajetEstime(a, b, opt));
+  const trajetDe = (opt) => {
+    if (typeof opt.trajet !== 'function') { const f = (a, b) => trajetEstime(a, b, opt); f.partiel = 0; return f; }
+    const f = (a, b) => {
+      const t = opt.trajet(a, b);
+      if (t == null) { f.partiel++; return trajetEstime(a, b, opt); } // position absente de la matrice du routeur : estimation, signalée
+      if (!Number.isFinite(t.km) || !Number.isFinite(t.s) || t.km < 0 || t.s < 0) throw new Error('Trajet invalide fourni par le routeur');
+      return t;
+    };
+    f.partiel = 0; return f;
+  };
 
   /** Un arrêt normalisé. creneaux : [[debutS, finS]] (horaires d'ouverture du jour) ; vide = ouvert toute la journée (non renseigné). */
   function arret(a) {
@@ -89,6 +96,7 @@
       const tr = trajet(pos, retour.pos); km += tr.km; conduite += tr.s; retourS = t + tr.s;
       if (retourS > finJ) { violations++; alertes.push({ code: 'RETOUR_TARD', texte: 'Retour à ' + (retour.nom || 'la base') + ' estimé ' + fmt(retourS) + ', après ' + fmt(finJ) + '.' }); }
     }
+    if (trajet.partiel) alertes.push({ code: 'ROUTAGE_PARTIEL', texte: trajet.partiel + ' trajet(s) estimé(s) faute de routage pour ces positions.' });
     return { ok: true, etapes, alertes, violations, coutPriorite,
       totaux: { visites: rang, km: Math.round(km * 10) / 10, conduiteMin: Math.round(conduite / 60), clientMin: Math.round(client / 60), attenteMin: Math.round(attente / 60), retourS, retour: fmt(retourS), retourNom: retour.nom || null },
       source: typeof opt.trajet === 'function' ? (opt.sourceTrajet || 'ROUTEUR INJECTÉ') : 'ESTIMATION (vol d’oiseau × ' + DEFAUTS.facteurRoute + ', ' + DEFAUTS.vitesseKmh + ' km/h) — pas de routage réel, pas de trafic' };

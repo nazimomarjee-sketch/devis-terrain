@@ -1,5 +1,5 @@
 {
-  "id": "a941d0bc04e3c8db735c5dcebef5041c9d56b585a20c098c2a4a240775cb07e4",
+  "id": "100083c855dee2289160cc40f3fcbd499b5cb617135f285321b405d7f5ca56b4",
   "assets": [
     {
       "path": "accueil-v23.css",
@@ -215,7 +215,7 @@
     },
     {
       "path": "index.html",
-      "sha256": "9471763b70e71169006ffaaadb53206796f5cd11f672042e1adf7748aaef8cbe"
+      "sha256": "81109817b05c6e9478a9cfbfd0d6856d9956fc55400243ae2def3997bdca08fe"
     },
     {
       "path": "logo-96.png",
@@ -263,7 +263,7 @@
     },
     {
       "path": "pwa-client.js",
-      "sha256": "b77d185e69fa47abcf14645a4df9efdd710a38eca407ed7228e9141cae05ccb7"
+      "sha256": "3b515847d2ad0880232bd7b83d0f72090c7e4042cdaa29710ddd1ee4c8dff602"
     },
     {
       "path": "rappels-produits-v24.js",
@@ -315,15 +315,19 @@
     },
     {
       "path": "tournee-carte-v51.css",
-      "sha256": "551adf566ec3983ffcffbd37f9e8f51ad554954fe997050f477cded689df6398"
+      "sha256": "3f07313420fd9ddadbe9936d76c4a3c6ae4589adf7e35dbfa96e4c733ef4b33b"
     },
     {
       "path": "tournee-carte-v51.js",
-      "sha256": "f9b54a8b23f9cda58ce58aff142b5bfb0c60747a55c6132d5c12b10368171f53"
+      "sha256": "6dc87878e55199df4d7febeb95e4c0eeb6885cf93451bcd913d23b54541070ad"
     },
     {
       "path": "tournee-planif.js",
-      "sha256": "92396e81464e523f7805211f146e0b5029cd932e522ae84c8c6fb3ebe7c41478"
+      "sha256": "9b27d6cb218a320f280660426696e525a6c1514348d169f50cc78493be3b1e4f"
+    },
+    {
+      "path": "tournee-routage.js",
+      "sha256": "ee359b029c9a3d658ad28741a0542376b11f9c98c13b448c34226e9cbf1ef6de"
     },
     {
       "path": "tournee-v48.js",
