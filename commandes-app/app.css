@@ -1,0 +1,33 @@
+:root{--bleu:#0b3d66;--fond:#f3f6f9;--ok:#1b7f3b;--alerte:#b3261e;--orange:#a15c00;--gris:#5b6670}
+*{box-sizing:border-box}
+body{margin:0;overflow-wrap:anywhere;font:16px/1.4 system-ui,sans-serif;background:var(--fond);color:#14202b}
+.haut{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;background:var(--bleu);color:#fff;padding:.6rem 1rem;position:sticky;top:0;z-index:2}
+.haut .mut{color:#cfe3f3;flex:1 1 8rem;min-width:8rem}
+main{max-width:1100px;margin:0 auto;padding:1rem}
+.mut{color:var(--gris)}
+.pastille{border-radius:1rem;padding:.2rem .7rem;background:#fff;color:var(--bleu);font-size:.85rem}
+.pastille.hors{background:#ffe2b8;color:#5a3500}
+.carte{background:#fff;border-radius:.7rem;padding:1rem;margin:.7rem 0;box-shadow:0 1px 3px #0003}
+.carte.urgente{border-left:.4rem solid var(--alerte)}
+.grille{display:grid;gap:.7rem;grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr))}
+button,.btn{min-height:48px;min-width:48px;padding:.6rem 1rem;border:0;border-radius:.6rem;background:var(--bleu);color:#fff;font:inherit;font-weight:600;cursor:pointer}
+button.sec{background:#e3ebf2;color:var(--bleu)}
+button.ok{background:var(--ok)}
+button:disabled{opacity:.5}
+input,select,textarea{width:100%;min-height:44px;padding:.5rem;border:1px solid #9aa7b3;border-radius:.5rem;font:inherit;background:#fff}
+label{display:block;margin:.6rem 0 .2rem;font-weight:600}
+.ligne{display:grid;grid-template-columns:1fr;gap:.4rem;border:1px dashed #b7c3cd;border-radius:.5rem;padding:.6rem;margin:.5rem 0}
+@media(min-width:600px){.ligne{grid-template-columns:2fr 3fr 1fr 1fr 1fr}}
+.rang{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center}
+.etapes{display:flex;gap:.2rem;margin:.6rem 0;padding:0;list-style:none}
+.etapes li{flex:1;height:.5rem;border-radius:.3rem;background:#d5dde4}
+.etapes li.fait{background:var(--ok)}
+.badge{display:inline-block;padding:.1rem .6rem;border-radius:1rem;font-size:.8rem;font-weight:700;background:#e3ebf2;color:var(--bleu)}
+.badge.urgent{background:var(--alerte);color:#fff}
+.badge.attente{background:#ffe2b8;color:#5a3500}
+.alerte{border-left:.4rem solid var(--alerte);background:#fdecea}
+.avert{border-left:.4rem solid var(--orange);background:#fff4e0}
+.onglets{display:flex;gap:.4rem;flex-wrap:wrap;margin:.5rem 0}
+.onglets button[aria-pressed=true]{background:var(--bleu)}
+.onglets button[aria-pressed=false]{background:#e3ebf2;color:var(--bleu)}
+.sr{position:absolute;left:-9999px}

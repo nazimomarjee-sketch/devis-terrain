@@ -140,3 +140,21 @@ test('sabotage contrôlé : sans pièce EBP concordante, jamais de statut « Fac
  for(const j of [V1,M1,'jeton-direction','jeton-ebp-00'])a.notEqual(s.avancer(j,op({id:c.id,revisionLue:c.revision,vers:'Facturée dans EBP',preuve:{reference:'F-INVENTEE'}})).statut,'applique');
  a.equal(s.lire(V1,c.id).statut,'Livrée');a.equal(s.liste('jeton-direction').some(x=>x.statut==='Facturée dans EBP'),false);
 });
+test('« Prix à confirmer » : part chez le magasin sans prix, se chiffre ensuite, la facturation attend le prix',()=>{
+ const s=monde();
+ const r=s.creer(V1,op({uuid,commande:sansPrix,transmettre:true,urgence:'urgente'}));
+ a.equal(r.statut,'applique');a.equal(r.commande.statut,'Transmise');a.equal(r.commande.total,null);a.equal(r.commande.urgence,'urgente');a.equal(r.commande.lignes[0].pu,null);
+ a.equal(s.creer(V1,op({uuid:uuid2,commande:sansPrix})).statut,'refuse'); // sans « transmettre », le prix reste obligatoire hors brouillon
+ a.equal(s.creer(V1,op({uuid:uuid2,commande:{...saisie,paiementVerifie:false},transmettre:true})).statut,'refuse'); // règlement non vérifié
+ a.equal(s.creer(V1,op({uuid:uuid2,commande:saisie,transmettre:true,brouillon:true})).statut,'refuse');
+ a.equal(s.creer(V1,op({uuid:uuid2,commande:saisie,urgence:'maximale'})).statut,'refuse');
+ let c=r.commande;
+ for(const [j,vers,preuve] of [[M1,'Confirmée par Mohamed'],[M1,'En préparation'],[M1,'Prête'],[M1,'Livrée',{reference:'Bon n°1'}]])c=s.avancer(j,op({id:c.id,revisionLue:c.revision,vers,preuve})).commande;
+ s.importerPieceEbp({reference:'F-9',clientId:'recBBBBBBBBBBBBBB',htCents:1000});
+ a.match(s.rapprocherEbp(E,op({id:c.id,revisionLue:c.revision,reference:'F-9'})).motif,/Prix à confirmer/);
+ a.equal(s.chiffrer(M1,op({id:c.id,revisionLue:c.revision,prix:[{ref:'ABC2',pu:'10'}]})).statut,'refuse'); // magasin ne chiffre pas
+ a.equal(s.chiffrer(V1,op({id:c.id,revisionLue:c.revision,prix:[{ref:'ZZZ',pu:'10'}]})).statut,'refuse');
+ const ch=s.chiffrer(V1,op({id:c.id,revisionLue:c.revision,prix:[{ref:'ABC2',pu:'10'}]}));a.equal(ch.statut,'applique');a.equal(ch.commande.total,1000);
+ a.equal(s.chiffrer(V1,op({id:c.id,revisionLue:ch.commande.revision,prix:[{ref:'ABC2',pu:'11'}]})).statut,'refuse'); // déjà chiffrée : pas de réécriture
+ a.equal(s.rapprocherEbp(E,op({id:c.id,revisionLue:ch.commande.revision,reference:'F-9'})).commande.statut,'Facturée dans EBP');
+});

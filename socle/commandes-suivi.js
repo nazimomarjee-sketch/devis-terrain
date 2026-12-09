@@ -19,6 +19,8 @@
   const QUI = { 1: 'vendeur', 2: 'magasin', 3: 'magasin', 4: 'magasin', 5: 'magasin', 6: 'ebp' };
   const PREUVE = { 1: 'declaration-envoi', 2: 'confirmation-mohamed', 3: 'statut-mohamed', 4: 'statut-mohamed', 5: 'preuve-livraison', 6: 'facture-ebp' };
   const MODIFIABLE = ['Brouillon', 'À envoyer'];
+  const URGENCES = ['normale', 'urgente'];
+  const texte = (v, max) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, max) : '');
   const INTROUVABLE = 'Commande introuvable ou accès refusé.'; // même message : pas de fuite d'existence
 
   class Serveur {
@@ -83,14 +85,24 @@
       const e = this._entrer(jeton, op); if (!e.s) return e.refus; const { s, cle, empreinte, refus } = e;
       if (s.role !== 'vendeur') return refus('Seul un vendeur crée une commande.');
       try {
-        const base = C.construire(op.commande, { uuid: op.uuid, date: this.horloge(), brouillon: op.brouillon === true });
+        const sansPrix = op.transmettre === true && op.brouillon !== true && Array.isArray(op.commande && op.commande.lignes) && op.commande.lignes.some(l => l.pu == null || l.pu === '');
+        let base = C.construire(op.commande, { uuid: op.uuid, date: this.horloge(), brouillon: op.brouillon === true || sansPrix });
+        if (sansPrix) { base = Object.assign({}, base, { statut: S[0], historique: [Object.assign({}, base.historique[0], { statut: S[0] })] }); } // « Prix à confirmer » : part sans prix, jamais d'ancien tarif
         const existante = this.commandes.get(base.id);
         if (existante) { // restauration / seconde soumission : jamais de doublon, jamais d'écrasement
           if (!this._visible(s, existante)) return refus(INTROUVABLE);
           return this._clore(cle, empreinte, { statut: 'existe', commande: this._vue(existante) });
         }
-        const c = Object.assign({}, base, { vendeur: s.utilisateur, magasinId: s.magasinId, revision: 0, journal: [] });
+        const urgence = op.urgence === undefined ? 'normale' : op.urgence;
+        if (!URGENCES.includes(urgence)) return refus('Urgence invalide.');
+        if (op.transmettre === true && op.brouillon === true) return refus('Un brouillon ne se transmet pas.');
+        if (op.transmettre === true && base.paiementVerifie !== true) return refus('Vérifie les conditions de règlement avant l’envoi.');
+        let c = Object.assign({}, base, { vendeur: s.utilisateur, magasinId: s.magasinId, urgence, indisponibles: [], revision: 0, journal: [] });
         this.commandes.set(c.id, c); this._ecrire(c, s, op, 'creation');
+        if (op.transmettre === true) { // création + déclaration de transmission en UNE opération (sûre hors connexion)
+          c = C.avancer(c, S[1], { type: PREUVE[1], reference: 'Transmission déclarée par le vendeur (réception non confirmée)' }, this.horloge()); c.journal = this.commandes.get(c.id).journal; c.revision = this.commandes.get(c.id).revision;
+          this.commandes.set(c.id, c); this._ecrire(c, s, op, 'etat:' + S[1]);
+        }
         return this._clore(cle, empreinte, { statut: 'applique', commande: this._vue(c) });
       } catch (err) { return refus(err.message); }
     }
@@ -104,11 +116,16 @@
       if (op.revisionLue !== c.revision) return this._clore(cle, empreinte, { statut: 'conflit', motif: 'La commande a changé ailleurs.', serveur: this._vue(c) });
       try {
         const brouillon = op.brouillon === true;
-        const neuve = C.construire(op.commande, { uuid: c.id, date: c.creeLe, remiseMax: c.remiseMax, brouillon });
+        const sansPrix = op.transmettre === true && !brouillon && Array.isArray(op.commande && op.commande.lignes) && op.commande.lignes.some(l => l.pu == null || l.pu === '');
+        const neuve = C.construire(op.commande, { uuid: c.id, date: c.creeLe, remiseMax: c.remiseMax, brouillon: brouillon || sansPrix });
         const maj = Object.assign({}, c, neuve, { historique: c.historique, statut: brouillon ? 'Brouillon' : S[0], vendeur: c.vendeur, magasinId: c.magasinId, revision: c.revision, journal: c.journal });
-        if (!brouillon && maj.lignes.some(l => l.pu === null)) return refus('Prix à confirmer : la commande ne peut pas partir sans prix.');
+        if (!brouillon && !sansPrix && maj.lignes.some(l => l.pu === null)) return refus('Prix à confirmer : la commande ne peut pas partir sans prix.');
+        if (op.urgence !== undefined) { if (!URGENCES.includes(op.urgence)) return refus('Urgence invalide.'); maj.urgence = op.urgence; }
+        if (op.transmettre === true && (brouillon || maj.paiementVerifie !== true)) return refus('Vérifie les conditions de règlement avant l’envoi.');
         this.commandes.set(c.id, maj); this._ecrire(maj, s, op, brouillon ? 'revision-brouillon' : 'completee');
-        return this._clore(cle, empreinte, { statut: 'applique', commande: this._vue(maj) });
+        let fin = maj;
+        if (op.transmettre === true) { fin = C.avancer(maj, S[1], { type: PREUVE[1], reference: 'Transmission déclarée par le vendeur (réception non confirmée)' }, this.horloge()); fin.journal = maj.journal; fin.revision = maj.revision; this.commandes.set(c.id, fin); this._ecrire(fin, s, op, 'etat:' + S[1]); }
+        return this._clore(cle, empreinte, { statut: 'applique', commande: this._vue(fin) });
       } catch (err) { return refus(err.message); }
     }
     // op = { opId, id, revisionLue, vers, preuve:{reference} }
@@ -129,6 +146,38 @@
         const maj = Object.assign({}, nouv); this.commandes.set(c.id, maj); this._ecrire(maj, s, op, 'etat:' + op.vers);
         return this._clore(cle, empreinte, { statut: 'applique', commande: this._vue(maj) });
       } catch (err) { return refus(err.message); }
+    }
+    // Le vendeur chiffre APRÈS coup les lignes « Prix à confirmer » (jamais un ancien tarif repris) : op = { opId, id, revisionLue, prix: [{ ref, pu }] }
+    chiffrer(jeton, op) {
+      const e = this._entrer(jeton, op); if (!e.s) return e.refus; const { s, cle, empreinte, refus } = e;
+      const c = this.commandes.get(op.id);
+      if (!c || !this._visible(s, c)) return refus(INTROUVABLE);
+      if (s.role !== 'vendeur') return refus('Seul le vendeur auteur chiffre sa commande.');
+      const i = S.indexOf(c.statut); if (i < 1 || i > 5) return refus('Chiffrage possible entre la transmission et la livraison.');
+      if (op.revisionLue !== c.revision) return this._clore(cle, empreinte, { statut: 'conflit', motif: 'La commande a changé ailleurs.', serveur: this._vue(c) });
+      if (!Array.isArray(op.prix) || !op.prix.length || op.prix.length > 20) return refus('Prix invalides.');
+      try {
+        const nouveaux = new Map();
+        for (const x of op.prix) { const l = c.lignes.find(y => y.ref === x.ref); if (!l || l.pu !== null || nouveaux.has(x.ref)) return refus('Seule une ligne « Prix à confirmer » se chiffre.'); nouveaux.set(x.ref, x.pu); }
+        const neuve = C.construire({ clientId: c.clientId, client: c.client, paiementVerifie: c.paiementVerifie, mode: c.mode, adresseLivraison: c.adresseLivraison, dateLivraison: c.dateLivraison, note: c.note,
+          lignes: c.lignes.map(l => ({ ref: l.ref, designation: l.designation, q: l.q / 1000, remise: l.remise / 100, pu: nouveaux.has(l.ref) ? nouveaux.get(l.ref) : (l.pu === null ? null : l.pu / 100) })) }, { uuid: c.id, date: c.creeLe, remiseMax: c.remiseMax, brouillon: true });
+        const maj = Object.assign({}, c, { lignes: neuve.lignes, total: neuve.total }); this.commandes.set(c.id, maj); this._ecrire(maj, s, op, 'chiffrage');
+        return this._clore(cle, empreinte, { statut: 'applique', commande: this._vue(maj) });
+      } catch (err) { return refus(err.message); }
+    }
+    // Le magasin signale des produits indisponibles (sans changer l'état) ; la liste est remplacée, [] la vide.
+    signaler(jeton, op) {
+      const e = this._entrer(jeton, op); if (!e.s) return e.refus; const { s, cle, empreinte, refus } = e;
+      const c = this.commandes.get(op.id);
+      if (!c || !this._visible(s, c)) return refus(INTROUVABLE);
+      if (s.role !== 'magasin') return refus('Seul le magasin signale une indisponibilité.');
+      const i = S.indexOf(c.statut); if (i < 1 || i > 4) return refus('Signalement possible entre la transmission et « Prête ».');
+      if (op.revisionLue !== c.revision) return this._clore(cle, empreinte, { statut: 'conflit', motif: 'La commande a changé ailleurs.', serveur: this._vue(c) });
+      if (!Array.isArray(op.indisponibles) || op.indisponibles.length > 20) return refus('Liste d’indisponibilités invalide.');
+      const refs = new Set(c.lignes.map(l => l.ref)), liste = [];
+      for (const x of op.indisponibles) { const ref = texte(x && x.ref, 60); if (!refs.has(ref) || liste.some(y => y.ref === ref)) return refus('Référence absente de la commande.'); liste.push({ ref, motif: texte(x.motif, 200) || 'Indisponible' }); }
+      const maj = Object.assign({}, c, { indisponibles: liste }); this.commandes.set(c.id, maj); this._ecrire(maj, s, op, 'indisponibles:' + liste.length);
+      return this._clore(cle, empreinte, { statut: 'applique', commande: this._vue(maj) });
     }
     // Rapprochement EBP : seul chemin vers « Facturée dans EBP ». Une pièce ne sert qu'une fois.
     rapprocherEbp(jeton, op) {

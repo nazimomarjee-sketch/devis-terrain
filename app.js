@@ -679,8 +679,15 @@ function tableauDeBord(dv, cl, sigs, ext = {}) {
 
 let clientCommandeAirtable = null;
 const ouverteCommandeMagasin = () => !document.body.hasAttribute('data-demo');
-const lienCommandeMagasin = (id = '') => ouverteCommandeMagasin() ?
-  h('a',{class:'btn sec', href:'#/commandes-magasin'+(id?'/'+id:'')}, 'Nouvelle commande') : null;
+const urlCommandesPartagees = () => { const u = (S && S.commandesUrl) || ''; return /^https:\/\/[a-z0-9.-]+\/?$/.test(u) ? u.replace(/\/$/, '') : ''; };
+const lienCommandeMagasin = (id = '', nom = '') => {
+  if(!ouverteCommandeMagasin()) return null;
+  const local = h('a',{class:'btn sec', href:'#/commandes-magasin'+(id?'/'+id:'')}, 'Nouvelle commande'), base = urlCommandesPartagees();
+  if(!base) return local;
+  // Suivi partagé vendeur-magasin (application Commandes) : le client de la fiche est transmis dans le lien, rien d'autre.
+  const rec = /^rec[A-Za-z0-9]{14}$/.test(id) ? '&clientId=' + id : '';
+  return h('div',{class:'actions'}, local, h('a',{class:'btn', target:'_blank', rel:'noopener', href: base + '/#/nouvelle?client=' + encodeURIComponent(String(nom).slice(0,150)) + rec}, 'Envoyer à Mohamed (suivi partagé)'));
+};
 async function pageCommandesMagasin(ref, edition) {
   if(!ouverteCommandeMagasin()||await get('meta','demo')) return nonTrouve();
   const api=window.ODICOLOR_COMMANDES, hash=location.hash;
@@ -1783,7 +1790,7 @@ async function pageClient(id) {
   ]);
   const groupeDevis=panneau('Historique des devis',devisBox);
   montrer(c.nom,
-    lienCommandeMagasin(String(id)),
+    lienCommandeMagasin(String(id), c.nom),
     h('p',{class:'mut v36-contact'},c.tel||'Téléphone non renseigné'),
     navigationWaze,
     c.compte&&c.compte.statut==='bloque'?
@@ -2592,6 +2599,7 @@ async function pageReglages() {
     soc = h('input', { value: S.societe, 'aria-label': 'Nom sur le devis' }),
     ven = h('input', { value: S.vendeur, 'aria-label': 'Ton nom', autocomplete: 'name' }),
     rNom = h('input', { value: S.respNom || '', maxlength: 60, 'aria-label': 'Nom du responsable' }),
+    rCmdUrl = h('input', { value: S.commandesUrl || '', inputmode: 'url', maxlength: 120, placeholder: 'https://…', 'aria-label': 'Lien de l’application Commandes' }),
     rTel = h('input', { value: S.respTel || '', inputmode: 'tel', maxlength: 20, 'aria-label': 'Téléphone du responsable' }),
     rel = h('input', { value: S.relanceJours || 3, inputmode: 'numeric', 'aria-label': 'Jours avant relance de devis' }),
     dU = h('input', { value: S.delaiUrgentH || 4, inputmode: 'numeric', 'aria-label': 'Délai signalement urgent en heures' }),
@@ -2613,7 +2621,7 @@ async function pageReglages() {
   montrer('Réglages',
     h('div', { class: 'carte alerte' }, 'Valeurs par défaut non confirmées : TVA 8,5 % et remise maximale 60 % sont des hypothèses. Vérifie-les avant usage réel.'),
     h('label', {}, 'TVA (%)'), tva, h('label', {}, 'Remise maximale (%)'), rem, h('label', {}, 'Indicatif WhatsApp (33 = France, 262 = La Réunion)'), ind, h('label', {}, 'Nom sur le devis'), soc, h('label', {}, 'Ton nom (joint aux devis envoyés)'), ven,
-    h('h2', {}, 'Responsable (commandes, signalements, Point)'), h('label', {}, 'Nom'), rNom, h('label', {}, 'Téléphone WhatsApp (ex. 06 12 34 56 78)'), rTel,
+    h('h2', {}, 'Responsable (commandes, signalements, Point)'), h('label', {}, 'Nom'), rNom, h('label', {}, 'Téléphone WhatsApp (ex. 06 12 34 56 78)'), rTel, h('label', {}, 'Lien de l’application Commandes (suivi partagé, facultatif)'), rCmdUrl,
     h('label', {}, 'Relancer un devis après … jours (hypothèse : 3)'), rel, h('label', {}, 'Délai de réponse attendu, signalement urgent (heures, hypothèse : 4)'), dU, h('label', {}, 'Idem, signalement normal (heures, hypothèse : 48)'), dN,
     h('h2', {}, 'Point de départ (avant l’appli, par semaine)'), h('label', {}, 'Essais lancés'), bEs, h('label', {}, 'Relances de devis'), bRe, h('label', {}, 'Commandes passées'), bCo, h('label', {}, 'Appels ou messages vers le responsable'), bAp,
     h('h2', {}, 'Semaine'), h('label', {}, 'Objectif de la semaine en € (atteint le vendredi après-midi ; vide = déduit du mois)'), oSem, h('label', {}, 'Heure limite des commandes à préparer le jour même (à fixer avec le responsable)'), hLim,
@@ -2629,7 +2637,7 @@ async function pageReglages() {
       const dep = {}; [['essais', bEs], ['relances', bRe], ['commandes', bCo], ['appels', bAp]].forEach(([k, i]) => { const n = Math.round(Number(i.value)); if (isFinite(n) && n > 0 && n < 10000) dep[k] = n; });
       let os = 0; try { os = oSem.value.trim() ? parseCents(oSem.value) : 0; } catch (e) { os = null; }
       if (os == null || os < 0 || os > 1e9) { toast('Objectif de la semaine : montant invalide.', true); return; }
-      S = { ...S, objSemaine: os, heureLimite: /^\d\d:\d\d$/.test(hLim.value) ? hLim.value : '', respNom: clean(rNom.value).slice(0, 60), respTel: clean(rTel.value).slice(0, 20), relanceJours: ent(rel.value, 3, 60), delaiUrgentH: ent(dU.value, 4, 720), delaiNormalH: ent(dN.value, 48, 720), depart: dep, objDepart: /^\d{4}-\d\d$/.test(objD.value) ? objD.value : '', objectifs: ob, tva100: a, remiseMax100: b, indicatif: clean(ind.value).replace(/\D/g, '') || '33', societe: clean(soc.value).slice(0, 60) || 'Odicolor', vendeur: clean(ven.value).slice(0, 60) };
+      S = { ...S, objSemaine: os, heureLimite: /^\d\d:\d\d$/.test(hLim.value) ? hLim.value : '', respNom: clean(rNom.value).slice(0, 60), respTel: clean(rTel.value).slice(0, 20), commandesUrl: /^https:\/\/[a-z0-9.-]+\/?$/.test(clean(rCmdUrl.value)) ? clean(rCmdUrl.value) : '', relanceJours: ent(rel.value, 3, 60), delaiUrgentH: ent(dU.value, 4, 720), delaiNormalH: ent(dN.value, 48, 720), depart: dep, objDepart: /^\d{4}-\d\d$/.test(objD.value) ? objD.value : '', objectifs: ob, tva100: a, remiseMax100: b, indicatif: clean(ind.value).replace(/\D/g, '') || '33', societe: clean(soc.value).slice(0, 60) || 'Odicolor', vendeur: clean(ven.value).slice(0, 60) };
       await put('meta', S, 'settings'); toast('Réglages enregistrés.');
     } }, 'Enregistrer')),
     h('h2', {}, 'Sauvegarde'),

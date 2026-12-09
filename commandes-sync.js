@@ -5,7 +5,7 @@
    gardée dans les alertes avec la version serveur, pour reprise humaine (rien n'est écrasé). */
 (function (racine) {
   const nouvelId = () => (racine.crypto || require('node:crypto')).randomUUID();
-  const ACTIONS = ['creer', 'modifier', 'avancer', 'rapprocher'];
+  const ACTIONS = ['creer', 'modifier', 'avancer', 'rapprocher', 'signaler', 'chiffrer'];
   function client({ base = '', jeton, fetchFn, stockage, genId = nouvelId }) {
     if (typeof jeton !== 'string' || jeton.length < 16 || typeof fetchFn !== 'function') throw Error('Configuration du client incomplète.');
     const charger = async () => (await stockage.lire()) || { file: [], alertes: [], cache: [] };
@@ -37,12 +37,15 @@
     }
     async function rafraichir() {
       const rep = await fetchFn(base + '/api/commandes', { method: 'GET', headers: entetes });
+      if (rep.status === 401) { const x = Error('Accès refusé ou révoqué.'); x.auth = true; throw x; }
       if (rep.status !== 200) throw Error('Suivi indisponible (' + rep.status + ').');
       const { commandes } = await rep.json(), e = await charger(); e.cache = commandes; await sauver(e); return commandes;
     }
     // Avancement affichable hors connexion : dernier état connu + opérations encore en attente.
-    async function avancement() { const e = await charger(); return { commandes: e.cache, enAttente: e.file.length, alertes: e.alertes }; }
-    return { empiler, synchroniser, rafraichir, avancement };
+    async function avancement() { const e = await charger(); return { commandes: e.cache, enAttente: e.file.length, file: e.file.map(o => ({ opId: o.opId, action: o.action, id: o.payload.id || o.payload.uuid || null, vers: o.payload.vers || null, client: (o.payload.commande && o.payload.commande.client) || null })), alertes: e.alertes }; }
+    async function fermerAlerte(opId) { const e = await charger(); e.alertes = e.alertes.filter(x => x.opId !== opId); await sauver(e); }
+    async function moi() { const rep = await fetchFn(base + '/api/commandes/moi', { method: 'GET', headers: entetes }); if (rep.status === 401) { const x = Error('Accès refusé ou révoqué.'); x.auth = true; throw x; } if (rep.status !== 200) throw Error('Indisponible.'); return rep.json(); }
+    return { empiler, synchroniser, rafraichir, avancement, fermerAlerte, moi };
   }
   const api = { client };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else racine.ODICOLOR_COMMANDES_SYNC = api;

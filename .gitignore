@@ -10,3 +10,5 @@ odicolor-echange-pc-*.json
 .workers-assets/
 .wrangler/
 .dev.vars*
+.commandes-assets/
+sauvegarde-commandes-*.json

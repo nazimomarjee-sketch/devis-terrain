@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main, fix/lot1-f01-f03-recuperation, ccr-b491dc52-ckgq60, 'release/odicolor-*']
+    branches: [main, fix/lot1-f01-f03-recuperation, ccr-b491dc52-ckgq60, 'release/odicolor-*', 'claude/suivi-commandes-magasin-*']
 
 concurrency:
   group: odicolor-${{ github.event.pull_request.head.ref || github.ref_name }}
@@ -111,3 +111,8 @@ jobs:
           path: ${{ runner.temp }}/captures-accueil/
           if-no-files-found: error
           retention-days: 7
+      - name: Tester l'application Commandes (vendeur Samsung émulé / magasin PC, coupures, redémarrage, révocation)
+        run: |
+          node scripts/preparer-assets-commandes.cjs
+          node tests/commandes-app-browser.cjs
+          node tests/commandes-lien-partage-browser.cjs

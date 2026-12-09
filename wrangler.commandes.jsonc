@@ -1,0 +1,16 @@
+{
+  // Worker de recette « Commandes » : SÉPARÉ de la production (odicolor-prive). Rien n'est déployé tant que le propriétaire ne l'autorise pas.
+  // Offre gratuite : Durable Objects à stockage SQLite uniquement (new_sqlite_classes). Aucun secret ici :
+  //   wrangler secret put ODICOLOR_ADMIN_HASH   (empreinte SHA-256 du jeton d'administration ; voir docs/commandes-deploiement.md)
+  "name": "odicolor-commandes",
+  "main": "./workers/commandes-app.mjs",
+  "compatibility_date": "2026-11-20",
+  "workers_dev": true,
+  "preview_urls": false,
+  "build": { "command": "node scripts/preparer-assets-commandes.cjs" },
+  "assets": { "directory": "./.commandes-assets", "binding": "ASSETS", "run_worker_first": true, "html_handling": "none", "not_found_handling": "none" },
+  "durable_objects": { "bindings": [ { "name": "MAGASIN", "class_name": "MagasinDO" } ] },
+  "migrations": [ { "tag": "v1", "new_sqlite_classes": [ "MagasinDO" ] } ],
+  "vars": { "ODICOLOR_MAGASINS": "M1" },
+  "observability": { "enabled": false }
+}

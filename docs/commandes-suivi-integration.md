@@ -25,3 +25,6 @@
 ## Recette réelle (à faire par l'utilisateur, après validation des points 1-5)
 Samsung : créer → transmettre en < 3 touchers → couper le Wi-Fi/4G au milieu → rétablir : une seule commande, avancement visible sans action. Poste magasin : confirmer, préparer, prête, livrée avec preuve. Conflit volontaire sur deux appareils. Restauration d'une sauvegarde chiffrée sans doublon. Mesurer touchers et temps. Retour arrière : ancienne version PWA conservée, route API débranchée.
 Aucune fonctionnalité n'est « Opérationnel » avant ces essais.
+
+## Mise à jour 09/12/2026 (poursuite autonome validée)
+Ajoutés : Durable Object SQLite (`workers/commandes-do.mjs`), Worker d'entrée séparé (`workers/commandes-app.mjs`, `wrangler.commandes.jsonc`), application vendeur/magasin (`commandes-app/`), lien depuis la fiche client du Terrain (Réglages › lien Commandes), administration (`scripts/commandes-admin.cjs`), CI. Voir `commandes-deploiement.md`, `commandes-guide-court.md`, `airtable-commandes-magasin.md`. Le point 3 « stockage » ci-dessus est désormais PRÉPARÉ (non déployé) ; les points 1, 2 et 4 sont réalisés en code et testés en émulation, pas sur appareil réel.
