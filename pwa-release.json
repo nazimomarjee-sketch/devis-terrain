@@ -1,5 +1,5 @@
 {
-  "id": "b5a6d7c122b293bb9df7461764d29b66df37ffd45713ba33d7d85717de82bb40",
+  "id": "5a44703818c9053c53698013bfda29227828169aeb4495c808c37cf3f7cb213f",
   "assets": [
     {
       "path": "accueil-v23.css",
@@ -7,7 +7,7 @@
     },
     {
       "path": "accueil-v23.js",
-      "sha256": "b4b2bc21f84df7084ceb54ace0f2049359c603200625f6b8a9e770e693bf0578"
+      "sha256": "7b5945df96b5ac38ec20efb3d14cacbb2a45c5bcc89b14212952192b4b4d0f5d"
     },
     {
       "path": "agent-commercial-v35.css",
@@ -19,7 +19,7 @@
     },
     {
       "path": "app.js",
-      "sha256": "c4175544c4a59f3eb9f0087df28f50ba6487196bd8fe3d8d5fd8ddc7f4b9bd77"
+      "sha256": "749b8b60f44606cbad24714d61b8f3ed06b1f19977072141e705cec1b55edb3b"
     },
     {
       "path": "apparence-v26.css",
@@ -138,6 +138,10 @@
       "sha256": "dbe25c95950cee1a42100ac09b2a515801639a08a8f225589a1bc45f2dcb6895"
     },
     {
+      "path": "commandes-magasin.js",
+      "sha256": "b99036ffda2871c3545c341a04f0ddd69c8248b9e5d89b888f4aafafb85910a5"
+    },
+    {
       "path": "commercial-v22.js",
       "sha256": "68f73bd5f170fba3db4755b5cd9e35654e00b24b8eaac8fc7ff4f27d13a7d5f7"
     },
@@ -175,7 +179,7 @@
     },
     {
       "path": "fiches-airtable-v52.js",
-      "sha256": "fbb3f7c5c4f896b647b08ceef63bc69f0f0b71610c46424767a1c7572c4c6640"
+      "sha256": "56dcb11f757be4d9ce9207260ee53f0834fa7b0dece5af98e986eb8d2defa8e7"
     },
     {
       "path": "formes-v49.css",
@@ -211,7 +215,7 @@
     },
     {
       "path": "index.html",
-      "sha256": "490fd6af98d249591a677296cbee3ea1b93f32b11e5b8ef49bd2a37c1a5b1f81"
+      "sha256": "b81524e4d0da8cb71a2db139552062c240db74be02028bfe87d34a7881a17199"
     },
     {
       "path": "logo-96.png",
@@ -255,11 +259,11 @@
     },
     {
       "path": "premium-pro-v38.js",
-      "sha256": "e2bf168fa4ddc0bbccf24c95e5eb164a75894e46dade8f32ee449eb76750d319"
+      "sha256": "b3d08adf08735317804d49cfbc2ff2de93ee6678fde23ce95e55f071c5acc63a"
     },
     {
       "path": "pwa-client.js",
-      "sha256": "d6a5c5d2d5f5fe8254621cba87e93c9ce09d2871b538005b97bbc7c58899c58c"
+      "sha256": "f6a3674e128642dab71d237c44c3b582dfe3e905c823bc0524c54e211c7c33d8"
     },
     {
       "path": "rappels-produits-v24.js",
@@ -271,7 +275,7 @@
     },
     {
       "path": "recuperation-v47.html",
-      "sha256": "2fec9ce35d5feb5c6856a64087a020cb970df5f6f03d5dbea26d04613591fa36"
+      "sha256": "bd1dda488989d8df640d279bad87c0a477332ce36e25782db0e7ca7a855634dc"
     },
     {
       "path": "recuperation-v47.js",
@@ -279,7 +283,7 @@
     },
     {
       "path": "sauvegarde-locale.js",
-      "sha256": "ff38d21c68f41774ddbefdde3c4c25e27d4f64b4314141fb936c0cb0487a228b"
+      "sha256": "578e0a6c26074ec77243c5b22524d309730f292d3803c1fb26dcf8548dad0545"
     },
     {
       "path": "secteur-v48.js",

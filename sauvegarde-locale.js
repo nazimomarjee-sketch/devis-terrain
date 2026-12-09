@@ -163,6 +163,10 @@ const ODICOLOR_BACKUP = (() => {
       keys.add(entry[0]);
     }
     const meta = new Map(stores.meta);
+    for(const [cle,commande] of meta) if(cle.startsWith('commande-magasin-v1:')){
+      const commandes=globalThis.ODICOLOR_COMMANDES||(typeof require==='function'?require('./commandes-magasin.js'):null);
+      if(!commandes?.valide(commande,cle))fail('Commande magasin invalide.');
+    }
     if (meta.has('settings')) settings(meta.get('settings'));
     for (const k of ['signalements','appels','pcActions','pdfFournisseursIndex','pcArchives'])
       if (meta.has(k) && (!Array.isArray(meta.get(k)) || meta.get(k).some(x=>!object(x)))) fail('Rubrique '+k+' incorrecte.');

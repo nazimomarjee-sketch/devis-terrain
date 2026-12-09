@@ -7,7 +7,7 @@
   const txt=(v,n)=>typeof v==='string'&&v.trim().length>0&&v.length<=n&&!/[\x00-\x1f\x7f]/.test(v);
   const compte=(x)=>Number.isInteger(x)&&x>=1&&x<=30;
   let panneauCourant;
-  function ouvrir({h,montrer,montage}){
+  function ouvrir({h,montrer,montage,commande}){
     const principal=!!montage, hash=principal?'#/clients':HASH, API=principal?COMPTES:BASE;
     const source=principal?'Fiches Airtable':'Fiches Airtable avec photos';
     const nomFiche=f=>txt(f.nom,180)?f.nom:'Établissement non renseigné';
@@ -244,7 +244,7 @@
       donnees.replaceChildren(h('article',{class:'carte odic-fiche-detail'},hero,galerie,
         h('div',{class:'odic-fiche-contenu'},
           adresse?h('p',{class:'odic-fiche-adresse'},adresse):null,
-          appeler||waze?h('div',{class:'odic-fiche-actions'},appeler,waze):null,
+          appeler||waze||commande?h('div',{class:'odic-fiche-actions'},appeler,waze,commande?h('button',{class:'odic-fiche-control',type:'button',onclick:()=>commande(id,nom)},'Nouvelle commande'):null):null,
           principal?h('dl',{class:'odic-fiche-infos'},...elements):null,historique,
           partielles?h('p',{class:'odic-fiche-legende'},'Certaines données terrain sont temporairement indisponibles.'):null,
           f.photos.length<f.total?h('p',{class:'odic-fiche-legende'},'Certaines pièces jointes ne sont pas affichables.'):null)));

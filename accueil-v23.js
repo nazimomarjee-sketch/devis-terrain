@@ -318,6 +318,7 @@
     montrer('Bonjour, '+(S.accueilNom||'Mr Omarjee'),
       carteObjectif(dv,pc,now,caStore,cl),
       carteAujourdHui(actions,prochaineTournee(cl,dv,{tournees:tours},now),tours?.[jour],jour,planCharlie),
+      typeof lienCommandeMagasin==='function'&&lienCommandeMagasin()?h('div',{class:'actions'},lienCommandeMagasin()):null,
       rechercheProduits(rapport),
       raccourcis(dv,pc),
       h('div',{class:'fab noprint'},h('a',{class:'btn gros noir',href:'#/nouveau'},'+ Nouveau devis')),

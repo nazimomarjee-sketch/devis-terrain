@@ -66,6 +66,18 @@ test('un ancien cache reste actif, mais la nouvelle entrée ouvre vrais menus et
     const couverture=page.getByRole('img',{name:'Photo terrain 1',exact:true});
     await couverture.waitFor();await couverture.evaluate(i=>i.decode());
     assert.deepEqual(await page.evaluate(()=>get('meta','debug-stockage-synthetique')),{intact:true});
+    await page.getByRole('button',{name:'Nouvelle commande'}).click();
+    await page.getByLabel('Référence produit').fill('CARTON-RECETTE');
+    await page.getByRole('button',{name:'Enregistrer le brouillon'}).click();
+    await page.getByText('Prix à confirmer',{exact:true}).waitFor();
+    const numero=await page.getByText(/CMD-.*Brouillon/).innerText();
+    await page.getByRole('link',{name:'Accueil',exact:true}).click();
+    await page.getByRole('link',{name:'Nouvelle commande'}).click();
+    await page.getByRole('button',{name:'Reprendre la commande'}).click();
+    assert.equal(await page.getByLabel('Client',{exact:true}).inputValue(),id);
+    await page.getByRole('button',{name:'Enregistrer le brouillon'}).click();
+    await page.getByText(numero,{exact:true}).waitFor();
+    assert.equal(await page.locator('article').filter({hasText:/CMD-/}).count(),1);
     await page.getByRole('link',{name:'Catalogue',exact:true}).click();
     await page.getByRole('link',{name:/Catalogues fournisseurs/}).click();
     await page.getByRole('link',{name:/catalogue officiel 2026\/27/}).waitFor();

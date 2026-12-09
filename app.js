@@ -362,12 +362,13 @@ const HOTE_TERRAIN = 'terrain-odicolor-production.up.railway.app';
 const espaceTerrain = () => location.hostname === HOTE_TERRAIN;
 async function marquerDemo() { try { document.body.toggleAttribute('data-demo', !!(await get('meta', 'demo'))); document.body.toggleAttribute('data-test-env', /\.up\.railway\.app$/.test(location.hostname) && !espaceTerrain()); } catch (e) { /* sans effet */ } }
 async function route() {
-  marquerDemo();
+  await marquerDemo();
   const p = (location.hash || '#/').slice(2).split('?')[0].split('/');
   { const q = p[0] || 'accueil', tab = q === 'accueil' ? 'accueil' : (q === 'tournee' || q === 'charlie') ? 'tournee' : (q === 'clients' || q === 'client' || q === 'fiches-airtable') ? 'clients' : (q === 'devis' || q === 'nouveau') ? 'devis' : (q === 'catalogue' || q === 'article' || q === 'catalogues-pdf') ? 'catalogue' : 'plus'; document.querySelectorAll('.onglets a').forEach(x => x.classList.toggle('on', x.dataset.p === tab)); }
   try {
     if (p[0] === '' || p[0] === undefined) await pageAccueil();
     else if (p[0] === 'nouveau') await pageChoixClient();
+    else if (p[0] === 'commandes-magasin') await pageCommandesMagasin(p[1]);
     else if (p[0] === 'devis' && /^\d+$/.test(p[1] || '')) await pageDevis(Number(p[1]));
     else if (p[0] === 'devis') await pageDevisListe(p[1]);
     else if (p[0] === 'feuille') await pageFeuille();
@@ -377,7 +378,7 @@ async function route() {
       catch (_) { montrer('Ma tournée', h('div', { class: 'carte erreur', role: 'alert' }, 'CHARLIE est indisponible.'), h('a', { class: 'btn gros', href: '#/tournee' }, 'Ouvrir la tournée habituelle')); }
     }
     else if (p[0] === 'clients') await pageClients();
-    else if (p[0] === 'fiches-airtable' && p.length === 1) window.ODICOLOR_FICHES_AIRTABLE.ouvrir({h,montrer});
+    else if (p[0] === 'fiches-airtable' && p.length === 1) window.ODICOLOR_FICHES_AIRTABLE.ouvrir({h,montrer,commande:ouverteCommandeMagasin()?(id,nom)=>{clientCommandeAirtable={id,nom};location.hash='#/commandes-magasin/'+id;}:null});
     else if (p[0] === 'client' && /^\d+$/.test(p[1] || '')) await pageClient(Number(p[1]));
     else if (p[0] === 'article' && p[1]) await pageArticle(p.slice(1).join('/'));
     else if (p[0] === 'catalogue') await pageCatalogue();
@@ -676,6 +677,104 @@ function tableauDeBord(dv, cl, sigs, ext = {}) {
   ];
 }
 
+let clientCommandeAirtable = null;
+const ouverteCommandeMagasin = () => !document.body.hasAttribute('data-demo');
+const lienCommandeMagasin = (id = '') => ouverteCommandeMagasin() ?
+  h('a',{class:'btn sec', href:'#/commandes-magasin'+(id?'/'+id:'')}, 'Nouvelle commande') : null;
+async function pageCommandesMagasin(ref, edition) {
+  if(!ouverteCommandeMagasin()||await get('meta','demo')) return nonTrouve();
+  const api=window.ODICOLOR_COMMANDES, hash=location.hash;
+  const [locaux,meta] = await Promise.all([getAll('clients'),getAll('meta')]);
+  if(location.hash!==hash) return;
+  const options=locaux.map(c=>({id:'local:'+c.id,nom:c.nom,ville:c.ville,bloque:c.compte?.statut==='bloque'}));
+  const distant=clientCommandeAirtable?.id===ref?clientCommandeAirtable:null;
+  if(distant) options.unshift(distant);
+  if(edition && !options.some(c=>c.id===edition.clientId) && edition.clientId.startsWith('rec') && (!ref||edition.clientId===ref)) options.unshift({id:edition.clientId,nom:edition.client});
+  const initial=/^rec[A-Za-z0-9]{14}$/.test(ref||'')?ref:(/^\d+$/.test(ref||'')?'local:'+ref:'');
+  const aReouvrir=initial.startsWith('rec')&&!distant&&!edition;
+  const verification=h('input',{type:'checkbox','aria-label':'Conditions de règlement vérifiées'});
+  const select=h('select',{'aria-label':'Client'},h('option',{value:''},'Choisir un garage'),...options.filter(c=>!initial||c.id===initial).map(c=>h('option',{value:c.id,selected:c.id===initial},c.nom+(c.ville?' · '+c.ville:''))));
+  const mode=h('select',{'aria-label':'Mode de remise'},h('option',{value:'retrait'},'Retrait au dépôt'),h('option',{value:'livraison'},'Livraison'));
+  const adresseLivraison=h('input',{maxlength:180,'aria-label':'Adresse de livraison'});
+  const dateLivraison=h('input',{type:'date','aria-label':'Date de livraison'});
+  const detailsLivraison=h('div',{hidden:true},h('label',{},'Adresse de livraison',adresseLivraison),h('label',{},'Date de livraison',dateLivraison));
+  mode.addEventListener('change',()=>{detailsLivraison.hidden=mode.value!=='livraison';});
+  const note=h('textarea',{maxlength:300,rows:2,'aria-label':'Instructions de préparation ou livraison',placeholder:'Instructions, date ou adresse si nécessaire'});
+  const liste=h('div'), etat=h('p',{role:'status'}), lignes=[];
+  const choixCatalogue=h('datalist',{id:'commande-catalogue'},...CAT.slice(0,1000).map(a=>h('option',{value:a.code,label:a.des})));
+  function ajouter(valeurs){
+    if(lignes.length>=20)return;
+    const r=h('input',{maxlength:60,list:'commande-catalogue',placeholder:'Référence','aria-label':'Référence produit'});
+    const des=h('input',{maxlength:120,placeholder:'Désignation (facultative)','aria-label':'Désignation'});
+    const q=h('input',{inputmode:'decimal',value:'1','aria-label':'Quantité'});
+    const pu=h('input',{inputmode:'decimal',placeholder:'Prix unitaire HT','aria-label':'Prix unitaire HT'});
+    const remise=h('input',{inputmode:'decimal',value:'0','aria-label':'Remise en %'});
+    const info=h('p',{class:'mut'},'Saisis un prix HT vérifié.');
+    const remplir=()=>{const a=CAT.find(a=>a.code.toLocaleLowerCase('fr-FR')===r.value.trim().toLocaleLowerCase('fr-FR'));if(a){des.value=a.des;info.textContent='Référence trouvée. Confirme le tarif de vente HT applicable.';}};
+    r.addEventListener('change',remplir);
+    const bloc=h('fieldset',{class:'carte'},h('legend',{},'Produit'),r,des,
+      h('label',{},'Quantité',q),h('label',{},'Prix unitaire HT',pu),h('label',{},'Remise %',remise),info);
+    if(valeurs?.ref){r.value=valeurs.ref;des.value=valeurs.designation;q.value=valeurs.q/1000;pu.value=valeurs.pu===null?'':valeurs.pu/100;remise.value=valeurs.remise/100;}
+    const ligne={r,des,q,pu,remise};
+    bloc.append(h('button',{type:'button',class:'btn sec',onclick:()=>{if(lignes.length===1)return;lignes.splice(lignes.indexOf(ligne),1);bloc.remove();}},'Retirer la ligne'));
+    lignes.push(ligne);liste.append(bloc);
+  }
+  if(edition){
+    select.value=edition.clientId;select.disabled=true;mode.value=edition.mode;detailsLivraison.hidden=edition.mode!=='livraison';
+    adresseLivraison.value=edition.adresseLivraison;dateLivraison.value=edition.dateLivraison;note.value=edition.note;verification.checked=edition.paiementVerifie;
+    edition.lignes.forEach(ajouter);
+  }else ajouter();
+  const brouillon=h('button',{type:'button',class:'btn sec',onclick:()=>enregistrer(true)},'Enregistrer le brouillon');
+  const verrouiller=h('button',{type:'button',class:'btn sec',onclick:()=>enregistrer(false)},'Enregistrer et vérifier');
+  async function enregistrer(sansValidation){
+    if(verrouiller.disabled)return;
+    brouillon.disabled=true;
+    verrouiller.disabled=true;
+    try{
+      const c=options.find(x=>x.id===select.value);
+      if(c?.bloque)throw Error('Compte bloqué : clarifie le règlement avant de préparer une commande.');
+      const cmd=api.construire({clientId:c?.id,client:c?.nom,mode:mode.value,note:note.value,adresseLivraison:adresseLivraison.value,dateLivraison:dateLivraison.value,paiementVerifie:verification.checked,
+        lignes:lignes.map(l=>({ref:l.r.value,designation:l.des.value,q:l.q.value,pu:l.pu.value,remise:l.remise.value}))},
+        {uuid:edition?.id||crypto.randomUUID(),date:edition?.creeLe||new Date().toISOString(),brouillon:sansValidation,remiseMax:Number.isInteger(S.remiseMax100)?S.remiseMax100:6000});
+      await new Promise((resolve,reject)=>{
+        const tx=DB.db.transaction('meta','readwrite'),store=tx.objectStore('meta'),key=api.PREFIX+cmd.id,read=store.get(key);
+        tx.oncomplete=resolve;tx.onabort=()=>reject(Error('Commande modifiée. Rouvre la commande pour reprendre.'));
+        read.onsuccess=()=>{if(JSON.stringify(read.result)!==JSON.stringify(edition)){tx.abort();return;}store.put(cmd,key);};
+      });
+      if(location.hash===hash) pageCommandesMagasin(ref);
+    }catch(e){etat.textContent=e.message;verrouiller.disabled=false;brouillon.disabled=false;}
+  }
+  const commandes=meta.filter(c=>c?.type===api.PREFIX&&Array.isArray(c.lignes)&&/^[A-F0-9-]{36}$/.test(c.id)&&(!initial||c.clientId===initial))
+    .sort((a,b)=>String(b.creeLe).localeCompare(String(a.creeLe)));
+  const creditLocal=async c=>!c.clientId.startsWith('local:')||((x)=>!!x&&x.compte?.statut!=='bloque')(await get('clients',Number(c.clientId.slice(6))));
+  const historique=commandes.map(c=>{
+    const clientLocalPermis=!c.clientId.startsWith('local:')||options.some(x=>x.id===c.clientId&&!x.bloque);
+    let url=null; try {if(typeof S.respNom==='string'&&S.respNom.trim().toLocaleLowerCase('fr-FR')==='mohamed')url=api.destination(c,tel2wa(S.respTel));}catch(_){}
+    const envoi=c.statut===api.STATES[0]&&url&&clientLocalPermis ? h('a',{class:'btn sec',href:url,rel:'noopener noreferrer',target:'_blank',onclick:async e=>{e.preventDefault();try{
+      if(!await creditLocal(c))throw Error('Compte bloqué ou absent.');
+      const actuel=await get('meta',api.PREFIX+c.id);
+      if(JSON.stringify(actuel)!==JSON.stringify(c))throw Error('Commande modifiée. Rouvre la vérification.');
+      sessionStorage.setItem('whatsapp-'+c.id,'1');location.assign(url);
+    }catch(er){etat.textContent=er.message;}}},'Envoyer à Mohamed · ouvrir WhatsApp') : null;
+    const confirmation=envoi && sessionStorage.getItem('whatsapp-'+c.id)==='1' ? h('button',{class:'btn sec',onclick:async()=>{
+      if(!confirm('As-tu envoyé cette commande dans WhatsApp ? Cela ne confirme pas sa réception.'))return;
+      try{
+        if(!await creditLocal(c))throw Error('Compte bloqué ou absent. Vérifie le règlement.');
+        const actuel=await get('meta',api.PREFIX+c.id);
+        const maj=api.avancer(actuel,api.STATES[1],{type:'declaration-envoi',reference:'Envoi WhatsApp déclaré par le vendeur'},new Date().toISOString());
+        await put('meta',maj,api.PREFIX+c.id); if(location.hash===hash)pageCommandesMagasin(ref);
+      }catch(e){etat.textContent=e.message;}
+    }},'J’ai envoyé le message') : null;
+    return h('article',{class:'carte'},h('strong',{},c.client),h('p',{},c.numero+' · '+c.statut),
+      h('details',{},h('summary',{},c.total===null?'Prix à confirmer':'Vérifier la commande · '+api.eur(c.total)+' HT'),h('pre',{style:'white-space:pre-wrap;overflow-wrap:anywhere'},api.message(c)),envoi,confirmation),
+      (c.statut==='Brouillon'||(c.statut===api.STATES[0]&&!c.paiementVerifie))&&clientLocalPermis?h('button',{class:'btn sec',onclick:()=>pageCommandesMagasin(ref,c)},'Reprendre la commande'):null,!envoi&&c.statut===api.STATES[0]?h('p',{},'Vérifie les conditions de règlement et le numéro professionnel de Mohamed avant l’envoi.'):null);
+  });
+  montrer('Commandes magasin',h('p',{class:'mut'},'Historique sur cet appareil. Aucune commande ne vaut facture EBP.'),
+    aReouvrir?h('p',{class:'mut'},'Rouvre la fiche du garage pour saisir une nouvelle commande.'):h('div',{class:'carte'},h('label',{},'Garage',select),h('a',{href:'#/clients'},'Choisir une fiche Airtable dans Clients'),
+    h('label',{},'Retrait ou livraison',mode),detailsLivraison,note,h('label',{},verification,'Conditions de règlement vérifiées avant transmission'),choixCatalogue,liste,h('button',{class:'btn sec',onclick:ajouter},'Ajouter un produit'),brouillon,verrouiller,etat),
+    h('h2',{},'Historique des commandes'),...historique);
+}
+
 async function pageAccueil() {
   const [dv, cl, sigs] = [await getAll('devis'), await getAll('clients'), await lireSig()];
   const ext = { point: await get('meta', 'point'), appels: await lireAppels(), tournees: await lireTournees(), sigs, pc: await lirePC(), caFacture: await get('meta', 'caFacture') };
@@ -685,6 +784,7 @@ async function pageAccueil() {
     CAT.length ? null : h('div', { class: 'carte alerte' }, h('strong', {}, 'Catalogue vide. '), 'Importe ton fichier de tarifs pour pouvoir faire des devis. ', h('a', { href: '#/catalogue' }, 'Aller au catalogue')),
     prenom ? null : (() => { const i = h('input', { placeholder: 'Ton prénom', maxlength: 40, autocomplete: 'given-name', 'aria-label': 'Ton prénom' }); return h('div', { class: 'carte' }, h('strong', {}, 'Comment t’appelles-tu ?'), h('p', { class: 'mut' }, 'Il sert de signature sur les devis et dans les messages.'), h('div', { class: 'actions' }, i, h('button', { class: 'btn', onclick: async () => { const v = clean(i.value).slice(0, 40); if (!v) return; S = { ...S, vendeur: v }; await put('meta', S, 'settings'); pageAccueil(); } }, 'OK'))); })(),
     tableauDeBord(dv, cl, sigs, ext),
+    h('div',{class:'actions'},lienCommandeMagasin()),
     h('div', { class: 'actions' }, h('a', { class: 'btn sec', href: '#/point' }, 'Point du lundi'), h('a', { class: 'btn sec', href: '#/feuille' }, 'Feuille de route'), h('a', { class: 'btn sec', href: '#/signaler' }, 'Signaler un problème')),
     h('div', { class: 'fab noprint' }, h('a', { class: 'btn gros noir', href: '#/nouveau' }, '+ Nouveau devis')), h('div', { style: 'height:84px' }),
     (() => { const sem = dv.filter(d => d.lignes.length && Date.now() - new Date(d.creeLe).getTime() < 7 * 864e5); return sem.length ? h('div', { class: 'actions' }, h('button', { class: 'btn sec', onclick: () => envoyerDevis(sem, 'recap-devis-' + new Date().toISOString().slice(0, 10) + '.json') }, 'Envoyer le récap : ' + sem.length + ' devis des 7 derniers jours')) : null; })(),
@@ -1683,6 +1783,7 @@ async function pageClient(id) {
   ]);
   const groupeDevis=panneau('Historique des devis',devisBox);
   montrer(c.nom,
+    lienCommandeMagasin(String(id)),
     h('p',{class:'mut v36-contact'},c.tel||'Téléphone non renseigné'),
     navigationWaze,
     c.compte&&c.compte.statut==='bloque'?
@@ -1724,7 +1825,7 @@ async function pageClients() {
       h('span', { class: 'rapide' },
         h('a', { class: 'btn sec', href: '#/client/' + c.id }, 'Fiche'),
         h('button', { class: 'btn sec', onclick: () => creerDevis(c) }, 'Devis')))));
-  window.ODICOLOR_FICHES_AIRTABLE.ouvrir({h,montrer,montage:airtable});
+  window.ODICOLOR_FICHES_AIRTABLE.ouvrir({h,montrer,commande:ouverteCommandeMagasin()?(id,nom)=>{clientCommandeAirtable={id,nom};location.hash='#/commandes-magasin/'+id;}:null,montage:airtable});
 }
 
 // ---------- catalogue ----------
