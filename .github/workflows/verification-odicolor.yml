@@ -112,6 +112,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
       - name: Tester l'application Commandes (vendeur Samsung émulé / magasin PC, coupures, redémarrage, révocation)
+        if: ${{ !cancelled() }}
         run: |
           node scripts/preparer-assets-commandes.cjs
           node tests/commandes-app-browser.cjs
