@@ -642,8 +642,9 @@ if (typeof module === 'object' && module.exports) module.exports = CharlieMatin;
     if (location.hash === '#/tournee' && !app.querySelector('.charlie-entree')) {
       const lien = h('a', { class: 'btn gros charlie-entree', href: '#/charlie' }, '🧭 Tournée optimisée CHARLIE');
       const garages = app.querySelector('.t-liste');
-      if (garages) garages.after(lien);
-      else app.prepend(lien);
+      const vente = h('a', { class: 'btn sec tc-entree', href: '#/tournee-carte' }, 'Tournée vente : carte et ordre');
+      if (garages) garages.after(lien, vente);
+      else app.prepend(lien, vente);
     }
   };
   /* Données de la tournée du jour pour la carte (lecture seule : rien n'est modifié dans l'état CHARLIE). */

@@ -55,7 +55,10 @@
       creneaux: Array.isArray(a.creneaux) ? a.creneaux.filter((c) => Array.isArray(c) && c[1] > c[0]).map((c) => [c[0], c[1]]) : [],
       rdv: a.rdv && Number.isFinite(a.rdv.debutS) ? { debutS: a.rdv.debutS } : null,
       laurent: !!a.laurent, priorite: Number.isFinite(a.priorite) ? a.priorite : 0,
-      statut: STATUTS.includes(a.statut) ? a.statut : 'a_faire', adresse: a.adresse || null, tel: a.tel || null
+      precision: a.precision || a.pos?.precision || null, statut: STATUTS.includes(a.statut) ? a.statut : 'a_faire', adresse: a.adresse || null, tel: a.tel || null, action: String(a.action || '').trim().slice(0, 150),
+      mission: ['livraison', 'visite', 'relance', 'prospection'].includes(a.mission) ? a.mission : 'visite',
+      note: String(a.note || '').trim().slice(0,480),
+      prochaineAction: String(a.prochaineAction || '').trim().slice(0,150)
     };
   }
   const actif = (a) => a.statut === 'a_faire';
@@ -70,6 +73,19 @@
     const alertes = [], etapes = [];
     let km = 0, conduite = 0, client = 0, attente = 0, rang = 0, violations = 0, coutPriorite = 0;
     const t0 = t;
+    let pauseS = 0, pauseImpossible = false;
+    function poserPause(debut) {
+      if (!pause || pauseSaisie || pauseImpossible) return debut;
+      const pDebut = Math.max(debut, pause.creneau[0]), pFin = pDebut + pause.duree;
+      if (pFin > pause.creneau[1]) {
+        pauseImpossible = true; violations++;
+        alertes.push({ code:'PAUSE_HORS_PLAGE', texte:'Pause non placée : le créneau se termine à '+fmt(pause.creneau[1])+'.' });
+        return debut;
+      }
+      attente += pDebut - debut; pauseSaisie = true; pauseS = pause.duree;
+      etapes.push({ type:'pause',debutS:pDebut,finS:pFin });
+      return pFin;
+    }
     if (!posOk(pos)) return { ok: false, erreur: 'Point de départ inconnu : position non vérifiée.', etapes: [], totaux: null, alertes: ['Point de départ inconnu.'] };
     for (const a of plan.arrets) {
       if (!actif(a)) continue;
@@ -80,7 +96,11 @@
         if (debut < a.rdv.debutS) { attente += a.rdv.debutS - debut; debut = a.rdv.debutS; }
         else if (debut > a.rdv.debutS + tol) { flags.push('RDV_MANQUE'); violations++; alertes.push({ code: 'RDV_MANQUE', garageId: a.id, texte: 'Rendez-vous ' + a.nom + ' de ' + fmt(a.rdv.debutS) + ' : arrivée prévue ' + fmt(arrivee) + ' (+' + Math.round((arrivee - a.rdv.debutS) / 60) + ' min).' }); }
       }
-      if (!pauseSaisie && debut >= pause.creneau[0]) { debut = Math.max(debut, pause.creneau[0]) + pause.duree; pauseSaisie = true; etapes.push({ type: 'pause', debutS: debut - pause.duree, finS: debut }); }
+      if (!pauseSaisie && debut >= pause.creneau[0]) debut = poserPause(debut);
+      if (a.rdv && debut > a.rdv.debutS + tol && !flags.includes('RDV_MANQUE')) {
+        flags.push('RDV_MANQUE'); violations++;
+        alertes.push({code:'RDV_MANQUE',garageId:a.id,texte:'Rendez-vous '+a.nom+' de '+fmt(a.rdv.debutS)+' incompatible avec la pause.'});
+      }
       if (a.creneaux.length) { // horaires d'ouverture : prochain créneau où la visite entière tient
         const cr = a.creneaux.slice().sort((x, y) => x[0] - y[0]).find((c) => c[1] - Math.max(c[0], debut) >= a.duree);
         if (!cr) { flags.push('FERME'); violations++; alertes.push({ code: 'FERME', garageId: a.id, texte: a.nom + ' : fermé ou trop tard à ' + fmt(debut) + ' (ouvert ' + a.creneaux.map((c) => fmt(c[0]) + '–' + fmt(c[1])).join(' / ') + ').' }); }
@@ -93,12 +113,14 @@
     }
     let retourS = null;
     if (etapes.length && posOk(retour.pos)) {
-      const tr = trajet(pos, retour.pos); km += tr.km; conduite += tr.s; retourS = t + tr.s;
+      const tr = trajet(pos, retour.pos); km += tr.km; conduite += tr.s;
+      if (!pauseSaisie && t + tr.s > pause.creneau[0]) t = poserPause(t);
+      retourS = t + tr.s;
       if (retourS > finJ) { violations++; alertes.push({ code: 'RETOUR_TARD', texte: 'Retour à ' + (retour.nom || 'la base') + ' estimé ' + fmt(retourS) + ', après ' + fmt(finJ) + '.' }); }
     }
     if (trajet.partiel) alertes.push({ code: 'ROUTAGE_PARTIEL', texte: trajet.partiel + ' trajet(s) estimé(s) faute de routage pour ces positions.' });
     return { ok: true, etapes, alertes, violations, coutPriorite,
-      totaux: { visites: rang, km: Math.round(km * 10) / 10, conduiteMin: Math.round(conduite / 60), clientMin: Math.round(client / 60), attenteMin: Math.round(attente / 60), retourS, retour: fmt(retourS), retourNom: retour.nom || null },
+      totaux: { visites: rang, km: Math.round(km * 10) / 10, conduiteMin: Math.round(conduite / 60), clientMin: Math.round(client / 60), attenteMin: Math.round(attente / 60), pauseMin:Math.round(pauseS/60), pauseImpossible, retourS, retour: fmt(retourS), retourNom: retour.nom || null },
       source: typeof opt.trajet === 'function' ? (opt.sourceTrajet || 'ROUTEUR INJECTÉ') : 'ESTIMATION (vol d’oiseau × ' + DEFAUTS.facteurRoute + ', ' + DEFAUTS.vitesseKmh + ' km/h) — pas de routage réel, pas de trafic' };
   }
 
@@ -109,8 +131,28 @@
     if (i < 0) throw new Error('Arrêt inconnu : ' + id);
     const [x] = arrets.splice(i, 1); arrets.splice(Math.max(0, Math.min(arrets.length, versIndex)), 0, x); return copie(plan, arrets);
   }
+  // Même garage à la même adresse ; deux sociétés réellement distinctes au même site restent possibles.
+  const nettoyer = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  function doublon(a, b) {
+    if (String(a.id) === String(b.id)) return true;
+    const nom = nettoyer(a.nom);
+    if (!nom || nom !== nettoyer(b.nom)) return false;
+    const adrA = nettoyer(a.adresse), adrB = nettoyer(b.adresse);
+    if (adrA && adrB) return adrA === adrB;
+    return a.precision !== 'commune' && b.precision !== 'commune' && posOk(a.pos) && posOk(b.pos) && distanceKm(a.pos, b.pos) < .02;
+  }
+  function dedoublonner(arrets) {
+    const uniques = [], doublons = [];
+    for (const a of arrets) {
+      const i = uniques.findIndex(b => doublon(a,b)), b = uniques[i];
+      if (!b) uniques.push(a);
+      else if (actif(b) && !actif(a)) { doublons.push(b); uniques[i] = a; }
+      else doublons.push(a);
+    }
+    return { uniques, doublons };
+  }
   function ajouter(plan, a, index) {
-    const n = arret(a); if (plan.arrets.some((x) => x.id === n.id)) throw new Error('Arrêt déjà présent : ' + n.id);
+    const n = arret(a); if (plan.arrets.some((x) => doublon(x, n))) throw new Error('Arrêt déjà présent : ' + n.id);
     const arrets = plan.arrets.slice(); arrets.splice(index == null ? arrets.length : Math.max(0, Math.min(arrets.length, index)), 0, n); return copie(plan, arrets);
   }
   function retirer(plan, id) {
@@ -137,6 +179,7 @@
       restant.sort((a, b) => (a.pos && b.pos ? trajet(pos, a.pos).s - trajet(pos, b.pos).s : a.pos ? -1 : 1)); const a = restant.shift(); init.push(a); if (a.pos) pos = a.pos;
     }
     if (init.length === seq.length) seq = init;
+    if (cout(plan, opt) < cout(poser(seq), opt)) seq = idxActifs.map(i => plan.arrets[i]);
     let meilleur = cout(poser(seq), opt), amelioré = true, tours = 0;
     while (amelioré && tours++ < 30) {
       amelioré = false;
@@ -186,6 +229,27 @@
   }
   const prochainArret = (plan) => plan.arrets.find((a) => actif(a) && a.pos) || null;
 
-  const API = { DEFAUTS, STATUTS, arret, evaluer, deplacer, ajouter, retirer, marquer, optimiser, economies, ordonner, recalculerDepuis, lienNavigation, prochainArret, trajetEstime, distanceKm, fmt, posOk };
+  // Un événement par type et par ID stable dans le journal d'une date de tournée.
+  const instant = s => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(s) && Number.isFinite(Date.parse(s)) ? s : null;
+  function enregistrerPassage(journal, id, type, maintenant = new Date().toISOString()) {
+    if (!['arrive','livre'].includes(type) || !instant(maintenant) || !/^[1-9]\d{0,14}$/.test(String(id))) throw new Error('Passage invalide.');
+    const avant = Object.hasOwn(journal,id) ? journal[id] : {};
+    if (instant(avant[type])) return journal;
+    return { ...journal, [id]: { ...avant, [type]: maintenant } };
+  }
+  function bilanPassages(journal, ordreInitial) {
+    const ordre = new Map((ordreInitial || []).map((id,i)=>[String(id),i+1]));
+    const lignes = Object.entries(journal || {}).flatMap(([id,j]) => {
+      if (!j || typeof j !== 'object') return [];
+      const arrive=instant(j.arrive), livre=instant(j.livre);
+      const premier=[arrive,livre].filter(Boolean).sort()[0];
+      return premier ? [{id,arrive,livre,premier,prevu:ordre.get(id) || null}] : [];
+    }).sort((a,b)=>a.premier.localeCompare(b.premier) || a.id.localeCompare(b.id));
+    const vus = lignes.filter(x=>x.prevu!==null);
+    return { passages:lignes.length, livraisons:lignes.filter(x=>x.livre).length, horsTournee:lignes.filter(x=>x.prevu===null).length,
+      respecte:vus.length>1 ? vus.every((x,i)=>i===0 || x.prevu>vus[i-1].prevu) : null, lignes };
+  }
+
+  const API = { DEFAUTS, STATUTS, arret, evaluer, deplacer, ajouter, retirer, marquer, optimiser, economies, ordonner, recalculerDepuis, lienNavigation, prochainArret, trajetEstime, distanceKm, fmt, posOk, dedoublonner, enregistrerPassage, bilanPassages };
   if (typeof module === 'object' && module.exports) module.exports = API; else racine.TourneePlanif = API;
 })(typeof window !== 'undefined' ? window : globalThis);

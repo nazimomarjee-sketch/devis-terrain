@@ -117,3 +117,45 @@ test('l’optimiseur de V50 reste utilisable en parallèle (aucune régression)'
   const T = require('../charlie-optimiseur-v50.js');
   assert.equal(typeof T.proposerTournee, 'function'); assert.equal(typeof T.lienNavigation, 'function');
 });
+
+test('doublon de fiche prouvé : conserver la visite traitée, sans effacer des homonymes ni supposer sur centres de commune', () => {
+  const a = mk('a', 48.8, { nom:'Garage Étoile', adresse:'1 rue Fictive' });
+  const a2 = mk('a2', 48.8, { nom:'garage etoile', adresse:'1 rue fictive', statut:'fait' });
+  const b = mk('b', 48.8, { nom:'Un autre garage', adresse:'1 rue fictive' });
+  const c = mk('c', 48.8, { nom:'Garage Étoile', adresse:'14 rue Fictive' });
+  const d = mk('d', 48.83, { nom:'Garage Lune', precision:'commune' });
+  const e = mk('e', 48.83, { nom:'Garage Lune', precision:'commune' });
+  const liste = [a,a2,b,c,d,e].map(P.arret);
+  const resultat = P.dedoublonner(liste);
+  assert.deepEqual(resultat.uniques.map(a=>a.id), ['a2','b','c','d','e']);
+  assert.deepEqual(resultat.doublons.map(a=>a.id), ['a']);
+  assert.equal(liste.length,6);
+  assert.throws(()=>P.ajouter(plan([a]),a2), /déjà présent/);
+});
+
+test('pause comprise dans le retour franchissant le créneau, km et durée cohérents', () => {
+  const local = plan([mk('a',48.8,{duree:1800})], { debutS:11*H, pause:P.DEFAUTS.pause });
+  const opt={trajet:()=>({km:10,s:1200})};
+  const e=P.evaluer(local,opt);
+  assert.equal(e.totaux.retourS,13*H+5*60);
+  assert.equal(e.totaux.km,20);
+  assert.equal(e.totaux.pauseMin,45);
+  assert.equal((e.totaux.retourS-local.debutS)/60,e.totaux.conduiteMin+e.totaux.clientMin+e.totaux.attenteMin+e.totaux.pauseMin);
+  assert.equal(P.evaluer({...local,debutS:9*H},opt).totaux.pauseMin,0);
+  assert.equal(P.evaluer({...local,debutS:14*H},opt).totaux.pauseImpossible,true);
+});
+
+test('arrivé et livré sont deux pointages idempotents : un seul passage et une livraison', () => {
+  const a=P.enregistrerPassage({},12,'arrive','2026-12-11T08:03:00.000Z');
+  assert.equal(P.enregistrerPassage(a,12,'arrive','2026-12-11T08:03:01.000Z'),a);
+  const b=P.enregistrerPassage(a,12,'livre','2026-12-11T08:08:00.000Z');
+  assert.equal(P.enregistrerPassage(b,12,'livre','2026-12-11T08:08:01.000Z'),b);
+  assert.equal(P.bilanPassages(b,[12]).passages,1);
+  assert.equal(P.bilanPassages(b,[12]).livraisons,1);
+  const c=P.enregistrerPassage(b,13,'livre','2026-12-11T08:02:00.000Z');
+  const d=P.enregistrerPassage(c,14,'arrive','2026-12-11T08:30:00.000Z');
+  const r=P.bilanPassages(d,[12,13]);
+  assert.equal(r.passages,3); assert.equal(r.livraisons,2); assert.equal(r.horsTournee,1);
+  assert.equal(r.respecte,false); assert.deepEqual(r.lignes.map(x=>x.id),['13','12','14']);
+  assert.throws(()=>P.enregistrerPassage(d,'__proto__','arrive','2026-12-11T08:30:00.000Z'),/invalide/);
+});

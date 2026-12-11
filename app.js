@@ -364,7 +364,7 @@ async function marquerDemo() { try { document.body.toggleAttribute('data-demo', 
 async function route() {
   await marquerDemo();
   const p = (location.hash || '#/').slice(2).split('?')[0].split('/');
-  { const q = p[0] || 'accueil', tab = q === 'accueil' ? 'accueil' : (q === 'tournee' || q === 'charlie') ? 'tournee' : (q === 'clients' || q === 'client' || q === 'fiches-airtable') ? 'clients' : (q === 'devis' || q === 'nouveau') ? 'devis' : (q === 'catalogue' || q === 'article' || q === 'catalogues-pdf') ? 'catalogue' : 'plus'; document.querySelectorAll('.onglets a').forEach(x => x.classList.toggle('on', x.dataset.p === tab)); }
+  { const q = p[0] || 'accueil', tab = q === 'accueil' ? 'accueil' : (q === 'tournee' || q === 'charlie' || q === 'tournee-carte') ? 'tournee' : (q === 'clients' || q === 'client' || q === 'fiches-airtable') ? 'clients' : (q === 'devis' || q === 'nouveau') ? 'devis' : (q === 'catalogue' || q === 'article' || q === 'catalogues-pdf') ? 'catalogue' : 'plus'; document.querySelectorAll('.onglets a').forEach(x => x.classList.toggle('on', x.dataset.p === tab)); }
   try {
     if (p[0] === '' || p[0] === undefined) await pageAccueil();
     else if (p[0] === 'nouveau') await pageChoixClient();
@@ -378,7 +378,7 @@ async function route() {
       catch (_) { montrer('Carte de la tournée', h('div', { class: 'carte erreur', role: 'alert' }, 'La carte est indisponible.'), h('a', { class: 'btn gros', href: '#/charlie' }, 'Ouvrir Ma tournée CHARLIE')); }
     }
     else if (p[0] === 'charlie') {
-      try { await window.ODICOLOR_CHARLIE.ouvrir(); if (window.ODICOLOR_TOURNEE_CARTE && !app.querySelector('.tc-entree')) app.prepend(h('a', { class: 'btn gros tc-entree', href: '#/tournee-carte' }, '🗺️ Carte et ordre de la tournée')); }
+      try { await window.ODICOLOR_CHARLIE.ouvrir(); if (window.ODICOLOR_TOURNEE_CARTE && !app.querySelector('.tc-entree')) app.prepend(h('a', { class: 'btn gros tc-entree', href: '#/tournee-carte' }, '🗺️ Tournée vente : carte et ordre')); }
       catch (_) { montrer('Ma tournée', h('div', { class: 'carte erreur', role: 'alert' }, 'CHARLIE est indisponible.'), h('a', { class: 'btn gros', href: '#/tournee' }, 'Ouvrir la tournée habituelle')); }
     }
     else if (p[0] === 'clients') await pageClients();
@@ -1793,7 +1793,13 @@ async function pageClient(id) {
     bloc,boutonPlan
   ]);
   const groupeDevis=panneau('Historique des devis',devisBox);
-  montrer(c.nom,
+  const tracesTournee = await window.ODICOLOR_TOURNEE_CARTE?.historique(id) || [];
+  const horaireTrace = t => new Intl.DateTimeFormat('fr-FR',{dateStyle:'short',timeStyle:'short',timeZone:'Europe/Paris'}).format(new Date(t));
+  const traceTournee = tracesTournee.length ? h('details',{class:'carte'},
+    h('summary',{},'Passages de tournée ('+tracesTournee.length+')'),
+    h('p',{class:'mut'},'Pointages locaux distincts des comptes rendus et des factures.'),
+    h('ul',{},tracesTournee.map(v=>h('li',{},[v.arrive&&'Arrivé '+horaireTrace(v.arrive),v.livre&&'Livré '+horaireTrace(v.livre)].filter(Boolean).join(' · '))))) : null;
+  montrer(c.nom, traceTournee,
     lienCommandeMagasin(String(id), c.nom),
     h('p',{class:'mut v36-contact'},c.tel||'Téléphone non renseigné'),
     navigationWaze,

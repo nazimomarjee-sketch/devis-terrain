@@ -1,5 +1,5 @@
 {
-  "id": "100083c855dee2289160cc40f3fcbd499b5cb617135f285321b405d7f5ca56b4",
+  "id": "1b011cbe440a7105e825a7ba508f077568f6929b6296fe474d62a27c0a63dc7a",
   "assets": [
     {
       "path": "accueil-v23.css",
@@ -19,7 +19,7 @@
     },
     {
       "path": "app.js",
-      "sha256": "132289172631afd2728e9f91164c94f0a548e71d45b2848ec3311831057656ad"
+      "sha256": "81c1e9a4b509f51233199996702a720f9b17db36d120912445c275bbbc8535a8"
     },
     {
       "path": "apparence-v26.css",
@@ -127,7 +127,7 @@
     },
     {
       "path": "charlie-tournee-v50.js",
-      "sha256": "6b0a258cce52ab9c120fea38281f862d283ed1f77ccd4c9c4aa2e2b166ddeb22"
+      "sha256": "6b1f64b92e9b0639d144e5d6785117d9217f0e47a2dc61918f942d4dcb5035f8"
     },
     {
       "path": "charlie-voix-pack-v53.js",
@@ -215,7 +215,7 @@
     },
     {
       "path": "index.html",
-      "sha256": "81109817b05c6e9478a9cfbfd0d6856d9956fc55400243ae2def3997bdca08fe"
+      "sha256": "e6fb415694e7a678b69d869558b3d95c69aef7d6cf67884a6108df091ae215c5"
     },
     {
       "path": "logo-96.png",
@@ -263,7 +263,7 @@
     },
     {
       "path": "pwa-client.js",
-      "sha256": "3b515847d2ad0880232bd7b83d0f72090c7e4042cdaa29710ddd1ee4c8dff602"
+      "sha256": "30d0398a7e618b0a0004edc1329371b20ace0a13d1aaba9526ebc883ddc8c8f5"
     },
     {
       "path": "rappels-produits-v24.js",
@@ -315,15 +315,15 @@
     },
     {
       "path": "tournee-carte-v51.css",
-      "sha256": "3f07313420fd9ddadbe9936d76c4a3c6ae4589adf7e35dbfa96e4c733ef4b33b"
+      "sha256": "6c276fe406e0646a4828b716991218318cfadb4aaedbd67edfd380b8c195d638"
     },
     {
       "path": "tournee-carte-v51.js",
-      "sha256": "6dc87878e55199df4d7febeb95e4c0eeb6885cf93451bcd913d23b54541070ad"
+      "sha256": "7be8883d6236aa28a6c10c430cbd4c45736f496b7ccedab0485f9b0af2049a65"
     },
     {
       "path": "tournee-planif.js",
-      "sha256": "9b27d6cb218a320f280660426696e525a6c1514348d169f50cc78493be3b1e4f"
+      "sha256": "87f1ec92ae91fe66427ba309fd24374db68ec2d0341e1ba19088c79648b450eb"
     },
     {
       "path": "tournee-routage.js",
